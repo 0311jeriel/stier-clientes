@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que abra rápido y sin internet.
 // Los datos (planes, entrenos, chat) los guarda Firebase aparte (también funcionan sin conexión).
-const CACHE = "stier-clientes-v9";
+const CACHE = "stier-clientes-v10";
 const ARCHIVOS = ["./", "index.html", "estilo.css", "app.js", "config.js", "manifest.webmanifest",
   "iconos/icono-192.png", "iconos/icono-512.png", "iconos/apple-touch-icon.png", "iconos/logo-completo.png", "iconos/emblema.png", "iconos/marca.png", "iconos/aviso-96.png"];
 

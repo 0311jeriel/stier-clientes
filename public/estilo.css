@@ -359,3 +359,23 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .burb .fotos.f2 { grid-template-columns: 1fr 1fr; } .burb .fotos.f3 { grid-template-columns: 1fr 1fr 1fr; }
 .burb .fotos img { width: 100%; height: 100%; max-height: 320px; object-fit: cover; border-radius: 10px; margin: 0; aspect-ratio: 3/4; }
 .burb .fotos.f1 img { aspect-ratio: auto; object-fit: contain; }
+
+/* Cronómetro del entreno */
+.btn.empezar { margin-bottom: 12px; padding: 15px; font-size: 22px; }
+.crono { position: sticky; top: calc(58px + var(--sa-t)); z-index: 15; display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  background: var(--azul); border-radius: 16px; padding: 10px 10px 10px 16px; box-shadow: 0 10px 28px rgba(88,99,251,.4); }
+.crono > div { flex: 1; min-width: 0; }
+.crono small { display: block; font-family: var(--ancha); font-size: 14px; letter-spacing: 1.2px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crono b { font-family: var(--ancha); font-weight: 400; font-size: 40px; letter-spacing: 1.5px; line-height: 1; font-variant-numeric: tabular-nums; }
+.crono button { border: 0; background: rgba(255,255,255,.2); color: #fff; border-radius: 12px; padding: 10px 14px; font-family: var(--ancha); font-size: 19px; letter-spacing: 1px; }
+.crono button.x { padding: 10px 12px; font-family: inherit; font-size: 16px; background: rgba(0,0,0,.25); }
+.desc-opc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.desc-opc button { border: 1px solid var(--linea); background: var(--card2); border-radius: 14px; padding: 16px 0 12px; font-family: var(--ancha); font-size: 32px; letter-spacing: 1px; }
+.desc-opc button:active { background: var(--acento); }
+/* Resumen para compartir */
+.hoja.hoja-resumen { max-height: 96dvh; }
+.resumen { text-align: center; }
+.resumen h2 { font-family: var(--ancha); font-weight: 400; font-size: 32px; letter-spacing: 1px; }
+.res-img { display: grid; place-items: center; min-height: 200px; margin: 0 auto 10px; }
+.res-img img { width: min(62vw, 300px); aspect-ratio: 9/16; border-radius: 16px; border: 1px solid var(--linea); box-shadow: 0 14px 40px rgba(88,99,251,.3); }
+.resumen p { margin: 4px 0 12px; font-size: 14px; }

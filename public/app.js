@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 9;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 10;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -333,7 +333,7 @@ function abrirHoja(html) {
   const f = $("hoja").querySelector("input,textarea"); if (f && !matchMedia("(pointer:coarse)").matches) setTimeout(() => f.focus(), 60);
   return $("hoja");
 }
-function cerrarHoja() { $("hoja").hidden = true; $("hoja-fondo").hidden = true; $("hoja").innerHTML = ""; }
+function cerrarHoja() { $("hoja").classList.remove("hoja-resumen"); $("hoja").hidden = true; $("hoja-fondo").hidden = true; $("hoja").innerHTML = ""; }
 $("hoja-fondo").onclick = cerrarHoja;
 $("hoja").addEventListener("click", ev => { if (ev.target.closest("[data-cerrar]")) cerrarHoja(); });
 function confirmar(texto, boton = "Sí", peligro = false) {
@@ -965,6 +965,7 @@ function vPerfilCoach() {
 /* ---------- CLIENTE: Entreno ---------- */
 const claveBorr = dia => `stier-borr-${st.me.uid}-${dia}`;
 function leerBorr(dia) { try { return JSON.parse(localStorage.getItem(claveBorr(dia))) || null; } catch { return null; } }
+const nuevoBorr = () => ({ inicio: null, ej: {}, nota: "" });
 function guardarBorr(dia, b) { try { localStorage.setItem(claveBorr(dia), JSON.stringify(b)); } catch {} }
 function diaSugerido() {
   const n = st.plan?.dias?.length || 0; if (!n) return 0;
@@ -986,12 +987,15 @@ function vEntreno() {
   const i = st.diaSel, dia = dias[i];
   const hecho = st.sesiones.some(s => s.fecha === hoy() && s.dia === i);
   cabecera("Mi rutina", `${st.plan.nombre || "Plan de entreno"} · ${dias.length} día${dias.length === 1 ? "" : "s"}`);
-  const b = leerBorr(i) || { inicio: Date.now(), ej: {}, nota: "" };
+  const b = leerBorr(i) || nuevoBorr();
   const total = dia.ejercicios.reduce((n, e) => n + (+e.s || 0), 0);
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(x => x?.ok).length, 0);
   $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}
     <div class="dias">${dias.map((d, k) => `<button class="dia ${k === i ? "on" : ""}" data-acc="dia" data-d="${k}"><small>${d.semana?.length ? esc(diasDe(d)).toUpperCase() : "DÍA " + (k + 1)}${k === diaSugerido() ? " · HOY" : ""}</small><b>${esc(d.titulo)}</b></button>`).join("")}</div>
     ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b>✅ Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
+    ${b.inicio ? `<div class="crono"><div><small>⏱ ENTRENANDO · ${esc(dia.titulo)}</small><b id="crono-t">${fmtDur(Date.now() - b.inicio)}</b></div>
+        <button data-acc="descanso-manual">Descanso</button><button data-acc="cancelar-entreno" class="x" aria-label="Cancelar entreno">✕</button></div>`
+      : `<button class="btn ancho empezar" data-acc="empezar">▶ Empezar entreno</button>`}
     <div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Progreso de hoy</b><span class="suave" id="prog-txt">${listas}/${total} series</span></div>
       <div class="barra"><i id="prog" style="width:${total ? Math.round(listas / total * 100) : 0}%"></i></div></div>
     ${dia.ejercicios.map((e, j) => {
@@ -1015,14 +1019,17 @@ function vEntreno() {
 $("vista").addEventListener("input", ev => {   // pesos y reps mientras entrena
   const inp = ev.target.closest("[data-se]"); if (!inp) return;
   const fila = inp.closest(".serie"), i = st.diaSel, j = +fila.dataset.j, k = +fila.dataset.k;
-  const b = leerBorr(i) || { inicio: Date.now(), ej: {}, nota: "" };
+  const b = leerBorr(i) || nuevoBorr();
   (b.ej[j] ||= [])[k] = { ...(b.ej[j][k] || {}), [inp.dataset.se]: inp.value };
+  const arranca = !b.inicio; if (arranca) b.inicio = Date.now();
   guardarBorr(i, b);
+  if (arranca) { const y = scrollY, f = document.activeElement?.closest?.(".serie"), cual = f && [f.dataset.j, f.dataset.k, inp.dataset.se]; render(); scrollTo(0, y);
+    if (cual) document.querySelector(`.serie[data-j="${cual[0]}"][data-k="${cual[1]}"] [data-se="${cual[2]}"]`)?.focus(); }
 });
 function marcarSerie(btn) {
   const fila = btn.closest(".serie"), i = st.diaSel, j = +fila.dataset.j, k = +fila.dataset.k;
   const e = st.plan.dias[i].ejercicios[j];
-  const b = leerBorr(i) || { inicio: Date.now(), ej: {}, nota: "" };
+  const b = leerBorr(i) || nuevoBorr();
   const x = ((b.ej[j] ||= [])[k] ||= {});
   const [ip, ir] = fila.querySelectorAll("input");
   x.ok = !x.ok;
@@ -1033,7 +1040,9 @@ function marcarSerie(btn) {
     const s = segundos(e.d); if (s) empezarDescanso(s, e.n);
   }
   x.p = ip.value; x.r = ir.value;
+  const arranca = !b.inicio; if (arranca) b.inicio = Date.now();
   guardarBorr(i, b);
+  if (arranca) { const y = scrollY; render(); scrollTo(0, y); return; }
   fila.classList.toggle("hecha", x.ok);
   const total = st.plan.dias[i].ejercicios.reduce((n, z) => n + (+z.s || 0), 0);
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(z => z?.ok).length, 0);
@@ -1045,16 +1054,105 @@ async function terminarEntreno() {
   const i = st.diaSel, dia = st.plan.dias[i], b = leerBorr(i); if (!b) return;
   const series = dia.ejercicios.map((e, j) => ({ n: e.n, s: (b.ej[j] || []).filter(x => x?.ok).map(x => ({ p: num(x.p), r: num(x.r), ok: true })) })).filter(e => e.s.length);
   if (!series.length) return;
-  const datos = { fecha: hoy(), dia: i, titulo: dia.titulo, series, nota: ($("nota-ses")?.value || "").trim().slice(0, 500), duracion: Math.max(1, Math.round((Date.now() - (b.inicio || Date.now())) / 60000)) };
+  const durMs = b.inicio ? Date.now() - b.inicio : 0;
+  const datos = { fecha: hoy(), dia: i, titulo: dia.titulo, series, nota: ($("nota-ses")?.value || "").trim().slice(0, 500), duracion: Math.max(1, Math.round(durMs / 60000)) };
   const ok = await intentar(async () => {
     await api.guardarSesion(st.me.uid, datos);
     await api.guardarCliente(st.me.uid, { ultimaActividad: new Date() });
   });
   if (ok) {
     localStorage.removeItem(claveBorr(i)); pararDescanso(); st.diaSel = null;
-    vibrar([60, 40, 60]); toast("¡Entreno guardado! 💪 Tu coach lo verá.", 3500);
+    vibrar([60, 40, 60]);
     window.scrollTo(0, 0); render();
+    mostrarResumen({ ...datos, durMs, nombre: st.yo?.nombre || "" });
   }
+}
+
+/* Cronómetro del entreno */
+const fmtDur = ms => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`; };
+setInterval(() => { const el = $("crono-t"); if (!el || st.diaSel == null) return; const b = leerBorr(st.diaSel); if (b?.inicio) el.textContent = fmtDur(Date.now() - b.inicio); }, 1000);
+function empezarEntreno(i) {
+  const b = leerBorr(i) || nuevoBorr();
+  if (!b.inicio) { b.inicio = Date.now(); guardarBorr(i, b); vibrar(40); toast("¡A darle! ⏱ El tiempo está corriendo"); }
+}
+
+/* Resumen al terminar (para compartir en historias, estilo Strava) */
+const cargarImg = src => new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = src; });
+async function tarjetaEntreno(x) {
+  await Promise.all(['400 100px "Bebas Neue"', '600 40px "Barlow"', '500 40px "Barlow"'].map(f => document.fonts.load(f).catch(() => {})));
+  const [logo, emb] = await Promise.all([cargarImg("iconos/logo-completo.png"), cargarImg("iconos/emblema.png")]);
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), BEBAS = '"Bebas Neue", Impact, sans-serif', BARLOW = 'Barlow, system-ui, sans-serif';
+  const caja = (x0, y0, w, h, rad) => { g.beginPath(); g.moveTo(x0 + rad, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + h, rad); g.arcTo(x0 + w, y0 + h, x0, y0 + h, rad); g.arcTo(x0, y0 + h, x0, y0, rad); g.arcTo(x0, y0, x0 + w, y0, rad); g.closePath(); };
+  const espaciado = (t, px) => { try { g.letterSpacing = px + "px"; } catch {} return t; };
+  // Fondo: negro, brillo azul, franjas del logo y el toro de marca de agua
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  let rg = g.createRadialGradient(W / 2, 0, 0, W / 2, 0, 1000); rg.addColorStop(0, "rgba(88,99,251,.35)"); rg.addColorStop(1, "rgba(88,99,251,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W - 30, -60); g.rotate(.42); g.fillStyle = "#5863fb"; g.fillRect(0, 0, 40, 470); g.fillStyle = "rgba(88,99,251,.5)"; g.fillRect(70, 0, 14, 470); g.restore();
+  g.globalAlpha = .07; g.drawImage(emb, W - 760, H - 900, 900, 900 * emb.height / emb.width); g.globalAlpha = 1;
+  // Logo
+  const lw = 560; g.drawImage(logo, (W - lw) / 2, 150, lw, lw * logo.height / logo.width);
+  // Título
+  g.textAlign = "center"; g.fillStyle = "#8f97ff"; g.font = `400 56px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 8), W / 2, 680); espaciado("", 0);
+  let fs = 230; const tit = String(x.titulo || "Entreno").toUpperCase();
+  do { g.font = `400 ${fs}px ${BEBAS}`; fs -= 6; } while (g.measureText(tit).width > W - 120 && fs > 80);
+  const pl = g.createLinearGradient(0, 700, 0, 900); pl.addColorStop(0, "#ffffff"); pl.addColorStop(.55, "#d9dbe6"); pl.addColorStop(1, "#8e91a5");
+  g.fillStyle = pl; g.fillText(tit, W / 2, 890);
+  const d = parse(x.fecha); g.fillStyle = "#9a9aa6"; g.font = `500 40px ${BARLOW}`;
+  g.fillText(`${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`, W / 2, 960);
+  // Estadísticas
+  const nSeries = x.series.reduce((n, e) => n + e.s.length, 0);
+  const stats = [["TIEMPO", fmtDur(x.durMs)], ["SERIES", String(nSeries)], ["EJERCICIOS", String(x.series.length)]];
+  const bw = 300, gap = 30, bx = (W - (bw * 3 + gap * 2)) / 2, by = 1030, bh = 230;
+  stats.forEach(([lbl, val], k) => {
+    const x0 = bx + k * (bw + gap); caja(x0, by, bw, bh, 30);
+    g.fillStyle = "rgba(88,99,251,.10)"; g.fill(); g.strokeStyle = "rgba(88,99,251,.45)"; g.lineWidth = 3; g.stroke();
+    g.fillStyle = "#fff"; g.font = `400 ${val.length > 5 ? 104 : 124}px ${BEBAS}`; g.fillText(val, x0 + bw / 2, by + 145);
+    g.fillStyle = "#9a9aa6"; g.font = `600 30px ${BARLOW}`; g.fillText(espaciado(lbl, 3), x0 + bw / 2, by + 198); espaciado("", 0);
+  });
+  // Ejercicios con su mejor serie
+  let y = 1370; const lx = 110, rx = W - 110, MAX = 6;
+  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 2;
+  x.series.slice(0, MAX).forEach(e => {
+    const top = e.s.reduce((a, b) => ((b.p || 0) > (a.p || 0) ? b : a), e.s[0]);
+    g.textAlign = "left"; g.fillStyle = "#f3f4fb"; g.font = `600 40px ${BARLOW}`;
+    let n = e.n; while (g.measureText(n).width > 600 && n.length > 4) n = n.slice(0, -2); if (n !== e.n) n = n.trim() + "…";
+    g.fillText(n, lx, y);
+    g.textAlign = "right"; g.fillStyle = "#8f97ff"; g.font = `400 50px ${BEBAS}`;
+    g.fillText(`${e.s.length} × ${top.p ? fmtNum(top.p) + " LB" : (top.r ?? "—") + " REPS"}`, rx, y + 2);
+    g.beginPath(); g.moveTo(lx, y + 32); g.lineTo(rx, y + 32); g.stroke(); y += 82;
+  });
+  if (x.series.length > MAX) { g.textAlign = "left"; g.fillStyle = "#9a9aa6"; g.font = `500 34px ${BARLOW}`; g.fillText(`+${x.series.length - MAX} ejercicios más`, lx, y); }
+  // Pie
+  g.textAlign = "center"; g.fillStyle = "#fff"; g.font = `400 58px ${BEBAS}`; g.fillText(espaciado(String(x.nombre || "").toUpperCase(), 3), W / 2, 1800); espaciado("", 0);
+  g.fillStyle = "#9a9aa6"; g.font = `600 32px ${BARLOW}`; g.fillText("@stier_fitness · Coaching 1:1", W / 2, 1852);
+  return cv;
+}
+async function mostrarResumen(x) {
+  const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado! 💪</h2><div class="res-img"><div class="spin"></div></div>
+    <p class="suave">Súbelo a tu historia y etiqueta a <b>@stier_fitness</b>.</p>
+    <div class="fila-btn"><button class="btn" data-r="compartir" disabled>Compartir</button><button class="btn sec" data-r="guardar" disabled>Guardar imagen</button></div>
+    <button class="btn-link ancho" data-cerrar>Listo</button></div>`);
+  h.classList.add("hoja-resumen");
+  let blob = null;
+  try {
+    const cv = await tarjetaEntreno(x);
+    blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+    if (!h.querySelector(".res-img")) return;
+    h.querySelector(".res-img").innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Resumen del entreno">`;
+    h.querySelectorAll("[data-r]").forEach(b => b.disabled = false);
+  } catch (e) { console.error(e); h.querySelector(".res-img").innerHTML = `<div class="suave">No se pudo crear la imagen.</div>`; }
+  const nombre = `stier-${x.fecha}.png`;
+  h.onclick = async ev => {
+    const b = ev.target.closest("[data-r]"); if (!b || !blob) return;
+    const file = new File([blob], nombre, { type: "image/png" });
+    if (b.dataset.r === "compartir" && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: "Entreno completado 💪 @stier_fitness" }); } catch {}
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      if (b.dataset.r === "compartir") toast("Imagen guardada. Súbela a tu historia 📲");
+    }
+  };
 }
 
 /* Contador de descanso entre series */
@@ -1288,7 +1386,17 @@ const ACC = {
   },
   "salir": async () => { if (DEMO || await confirmar("¿Salir de tu cuenta?", "Salir")) api.salir(); },
   "ir-chat": () => irTab("chat"),
-  "ir-rutina": () => irTab("entreno"),
+  "ir-rutina": () => { st.diaSel = diaSugerido(); empezarEntreno(st.diaSel); irTab("entreno"); },
+  "empezar": () => { empezarEntreno(st.diaSel); render(); },
+  "descanso-manual": () => {
+    const h = abrirHoja(`<h2>Descanso</h2><div class="desc-opc">${[[30, "0:30"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"], [240, "4:00"]].map(([sg, t]) => `<button data-sg="${sg}">${t}</button>`).join("")}</div>
+      <button class="btn sec ancho" data-cerrar style="margin-top:12px">Cancelar</button>`);
+    h.onclick = ev => { const b = ev.target.closest("[data-sg]"); if (!b) return; h.onclick = null; cerrarHoja(); empezarDescanso(+b.dataset.sg, "Descanso"); };
+  },
+  "cancelar-entreno": async () => {
+    if (!await confirmar("¿Cancelar este entreno? Se borra lo que llevas apuntado.", "Cancelar entreno", true)) return;
+    localStorage.removeItem(claveBorr(st.diaSel)); pararDescanso(); render();
+  },
   "ir-clientes": () => irTab("clientes"),
   "historial": () => ir({ v: "historial" }),
   "checkins": b => ir({ v: "checkins", uid: b.dataset.id }),
