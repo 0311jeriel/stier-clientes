@@ -1,0 +1,1 @@
+{"name":"stier-avisos","private":true,"type":"module","scripts":{"enviar":"node enviar.js"},"dependencies":{"firebase-admin":"^13.0.2","web-push":"^3.6.7"}}

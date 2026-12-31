@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STIER Fitness · Coaching</title>
+<meta name="description" content="Tu plan de entreno y chat con tu coach de STIER Fitness">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="STIER">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<!-- Carga (si algo falla, dice qué pasó) -->
+<section id="cargando" class="pantalla centro">
+  <img src="iconos/emblema.png" alt="" class="carga-logo">
+  <div class="spin" aria-hidden="true"></div>
+  <p id="carga-msg" class="suave">Abriendo STIER…</p>
+  <button class="btn" id="carga-retry" hidden>Reintentar</button>
+</section>
+
+<!-- Entrada / crear cuenta -->
+<section id="login" class="pantalla centro" hidden>
+  <img src="iconos/logo-completo.png" alt="STIER Fitness" class="logo-entrar">
+  <p class="suave">Coaching 1:1 · Tu plan y tu coach en un solo lugar</p>
+  <form id="loginFrm" class="frm">
+    <label>Correo<input id="l-email" type="email" autocomplete="email" required></label>
+    <label>Contraseña<span class="pass"><input id="l-pass" type="password" autocomplete="current-password" minlength="6" required><button type="button" id="l-ojo" aria-label="Ver contraseña">👁</button></span></label>
+    <p class="err" id="l-err"></p>
+    <button type="submit" class="btn" id="l-entrar">Entrar</button>
+    <button type="button" class="btn-link" id="l-modo">¿Primera vez? Crea tu cuenta</button>
+    <button type="button" class="btn-link" id="l-olvide">¿Olvidaste tu contraseña?</button>
+  </form>
+</section>
+
+<!-- Primer perfil (cliente nuevo) -->
+<section id="onboard" class="pantalla" hidden>
+  <div class="onb">
+    <img src="iconos/logo-completo.png" alt="STIER Fitness" class="logo-onb"><h1>Bienvenido</h1>
+    <p class="suave">Cuéntale a tu coach sobre ti. Lo puedes cambiar después en tu perfil.</p>
+    <form id="onbFrm" class="frm"></form>
+  </div>
+</section>
+
+<!-- App -->
+<section id="app" hidden>
+  <header class="top">
+    <button class="atras" id="atras" aria-label="Atrás" hidden>‹</button>
+    <span id="top-av"></span>
+    <img src="iconos/marca.png" alt="STIER Fitness" class="top-centro">
+    <div class="top-txt"><b id="top-titulo">STIER</b><small id="top-sub"></small></div>
+    <span class="demo-tag" id="demo-tag" hidden>PRUEBA</span>
+  </header>
+  <main id="vista"></main>
+  <div id="descanso" class="descanso" hidden></div>
+  <nav class="tabs" id="tabs"></nav>
+</section>
+
+<!-- Hoja (ventana desde abajo) -->
+<div id="hoja-fondo" class="hoja-fondo" hidden></div>
+<div id="hoja" class="hoja" role="dialog" aria-modal="true" hidden></div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<input type="file" id="archivo" accept="image/*" hidden>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
