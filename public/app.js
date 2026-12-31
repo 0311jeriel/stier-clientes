@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 10;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 11;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1091,41 +1091,25 @@ async function tarjetaEntreno(x) {
   g.save(); g.translate(W - 30, -60); g.rotate(.42); g.fillStyle = "#5863fb"; g.fillRect(0, 0, 40, 470); g.fillStyle = "rgba(88,99,251,.5)"; g.fillRect(70, 0, 14, 470); g.restore();
   g.globalAlpha = .07; g.drawImage(emb, W - 760, H - 900, 900, 900 * emb.height / emb.width); g.globalAlpha = 1;
   // Logo
-  const lw = 560; g.drawImage(logo, (W - lw) / 2, 150, lw, lw * logo.height / logo.width);
-  // Título
-  g.textAlign = "center"; g.fillStyle = "#8f97ff"; g.font = `400 56px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 8), W / 2, 680); espaciado("", 0);
-  let fs = 230; const tit = String(x.titulo || "Entreno").toUpperCase();
-  do { g.font = `400 ${fs}px ${BEBAS}`; fs -= 6; } while (g.measureText(tit).width > W - 120 && fs > 80);
-  const pl = g.createLinearGradient(0, 700, 0, 900); pl.addColorStop(0, "#ffffff"); pl.addColorStop(.55, "#d9dbe6"); pl.addColorStop(1, "#8e91a5");
-  g.fillStyle = pl; g.fillText(tit, W / 2, 890);
-  const d = parse(x.fecha); g.fillStyle = "#9a9aa6"; g.font = `500 40px ${BARLOW}`;
-  g.fillText(`${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`, W / 2, 960);
-  // Estadísticas
+  const lw = 560; g.drawImage(logo, (W - lw) / 2, 230, lw, lw * logo.height / logo.width);
+  // Qué entrenó
+  g.textAlign = "center"; g.fillStyle = "#8f97ff"; g.font = `400 58px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 10), W / 2, 820); espaciado("", 0);
+  let fs = 270; const tit = String(x.titulo || "Entreno").toUpperCase();
+  do { g.font = `400 ${fs}px ${BEBAS}`; fs -= 6; } while (g.measureText(tit).width > W - 140 && fs > 90);
+  const pl = g.createLinearGradient(0, 820, 0, 1060); pl.addColorStop(0, "#ffffff"); pl.addColorStop(.55, "#d9dbe6"); pl.addColorStop(1, "#8e91a5");
+  g.fillStyle = pl; g.fillText(tit, W / 2, 1050);
+  // Dos números grandes: tiempo y series
   const nSeries = x.series.reduce((n, e) => n + e.s.length, 0);
-  const stats = [["TIEMPO", fmtDur(x.durMs)], ["SERIES", String(nSeries)], ["EJERCICIOS", String(x.series.length)]];
-  const bw = 300, gap = 30, bx = (W - (bw * 3 + gap * 2)) / 2, by = 1030, bh = 230;
-  stats.forEach(([lbl, val], k) => {
-    const x0 = bx + k * (bw + gap); caja(x0, by, bw, bh, 30);
-    g.fillStyle = "rgba(88,99,251,.10)"; g.fill(); g.strokeStyle = "rgba(88,99,251,.45)"; g.lineWidth = 3; g.stroke();
-    g.fillStyle = "#fff"; g.font = `400 ${val.length > 5 ? 104 : 124}px ${BEBAS}`; g.fillText(val, x0 + bw / 2, by + 145);
-    g.fillStyle = "#9a9aa6"; g.font = `600 30px ${BARLOW}`; g.fillText(espaciado(lbl, 3), x0 + bw / 2, by + 198); espaciado("", 0);
-  });
-  // Ejercicios con su mejor serie
-  let y = 1370; const lx = 110, rx = W - 110, MAX = 6;
-  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 2;
-  x.series.slice(0, MAX).forEach(e => {
-    const top = e.s.reduce((a, b) => ((b.p || 0) > (a.p || 0) ? b : a), e.s[0]);
-    g.textAlign = "left"; g.fillStyle = "#f3f4fb"; g.font = `600 40px ${BARLOW}`;
-    let n = e.n; while (g.measureText(n).width > 600 && n.length > 4) n = n.slice(0, -2); if (n !== e.n) n = n.trim() + "…";
-    g.fillText(n, lx, y);
-    g.textAlign = "right"; g.fillStyle = "#8f97ff"; g.font = `400 50px ${BEBAS}`;
-    g.fillText(`${e.s.length} × ${top.p ? fmtNum(top.p) + " LB" : (top.r ?? "—") + " REPS"}`, rx, y + 2);
-    g.beginPath(); g.moveTo(lx, y + 32); g.lineTo(rx, y + 32); g.stroke(); y += 82;
-  });
-  if (x.series.length > MAX) { g.textAlign = "left"; g.fillStyle = "#9a9aa6"; g.font = `500 34px ${BARLOW}`; g.fillText(`+${x.series.length - MAX} ejercicios más`, lx, y); }
+  const y0 = 1400, cols = [[W / 2 - 250, fmtDur(x.durMs), "TIEMPO"], [W / 2 + 250, String(nSeries), "SERIES"]];
+  g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(W / 2 - 1.5, y0 - 170, 3, 220);
+  for (const [cx, val, lbl] of cols) {
+    g.fillStyle = "#fff"; g.font = `400 ${val.length > 5 ? 170 : 210}px ${BEBAS}`; g.fillText(val, cx, y0);
+    g.fillStyle = "#9a9aa6"; g.font = `600 34px ${BARLOW}`; g.fillText(espaciado(lbl, 6), cx, y0 + 62); espaciado("", 0);
+  }
   // Pie
-  g.textAlign = "center"; g.fillStyle = "#fff"; g.font = `400 58px ${BEBAS}`; g.fillText(espaciado(String(x.nombre || "").toUpperCase(), 3), W / 2, 1800); espaciado("", 0);
-  g.fillStyle = "#9a9aa6"; g.font = `600 32px ${BARLOW}`; g.fillText("@stier_fitness · Coaching 1:1", W / 2, 1852);
+  g.fillStyle = "#fff"; g.font = `600 40px ${BARLOW}`; g.fillText("@stier_fitness", W / 2, 1770);
+  const fd = parse(x.fecha); g.fillStyle = "#7c7c88"; g.font = `500 30px ${BARLOW}`;
+  g.fillText(espaciado(`${fd.getDate()} ${MESES[fd.getMonth()].slice(0, 3)} ${fd.getFullYear()}`.toUpperCase(), 4), W / 2, 1824); espaciado("", 0);
   return cv;
 }
 async function mostrarResumen(x) {
