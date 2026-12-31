@@ -57,9 +57,8 @@ Sube el número en 3 sitios: `VERSION` en `public/app.js`, `CACHE` en `public/sw
 
 ## Para más adelante
 
-- Notificaciones push de mensajes nuevos (igual que en el calendario: VAPID y GitHub Actions).
 - Videos en el chat.
-- Check-in semanal con fotos de progreso y peso.
+- Gráfica de progreso (peso del check-in y pesos por ejercicio).
 
 ## Notificaciones push
 
