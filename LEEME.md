@@ -60,3 +60,13 @@ Sube el número en 3 sitios: `VERSION` en `public/app.js`, `CACHE` en `public/sw
 - Notificaciones push de mensajes nuevos (igual que en el calendario: VAPID y GitHub Actions).
 - Videos en el chat.
 - Check-in semanal con fotos de progreso y peso.
+
+## Notificaciones push
+
+- Las manda `avisos/enviar.js` desde GitHub Actions cada ~5 minutos (repo público `0311jeriel/stier-clientes`, gratis).
+- Al coach: mensajes y check-ins nuevos, clientes pidiendo acceso. Al cliente: mensajes del coach, rutina nueva o cambiada,
+  aviso cuando lo aprueban y, los domingos desde las 6 pm, recordatorio del check-in si no lo ha hecho.
+- Cada persona las activa en su **Perfil → Notificaciones**. En iPhone la app tiene que estar añadida a la pantalla de inicio (iOS 16.4+).
+- Secretos: `FIREBASE_SA` y `VAPID_PRIVADA` en GitHub Secrets. Copias locales en `avisos/.secretos/` (nunca se suben).
+  Para volver a ponerlos: `avisos\poner-secretos.ps1`.
+- Prueba: GitHub → Actions → "Avisos STIER" → Run workflow → marca "ping" → manda "¡Las notificaciones funcionan!" a todos.
