@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 12;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 13;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1169,9 +1169,9 @@ function vHistorial() {
 
 /* ---------- CLIENTE: Perfil ---------- */
 /* ---------- Check-ins semanales ---------- */
-/* Check-in cada 7 días: el temporizador cuenta desde el último */
-const SEM_MS = 7 * 24 * 3600 * 1000;
-const proxCheckin = f => { const d = parse(f); d.setDate(d.getDate() + 7); return d; };
+/* Check-in cada 6 días (así lo pueden hacer un día antes de cumplir la semana): el temporizador cuenta desde el último */
+const SEM_MS = 6 * 24 * 3600 * 1000;
+const proxCheckin = f => { const d = parse(f); d.setDate(d.getDate() + 6); return d; };
 const tocaCheckin = f => !f || Date.now() >= proxCheckin(f).getTime();
 const fmtCuenta = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
   return d ? `${d}d ${h}h` : h ? `${h}h ${pad(mm)}m` : `${mm}m`; };

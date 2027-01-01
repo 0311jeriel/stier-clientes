@@ -2,7 +2,7 @@
 // Lee Firebase y manda notificaciones push a los teléfonos:
 //   Al coach:    mensajes y check-ins nuevos de clientes · clientes nuevos pidiendo acceso
 //   Al cliente:  mensajes nuevos del coach · rutina nueva o cambiada · cuando lo aprueban
-//                · recordatorio cuando se cumplen 7 días desde su último check-in
+//                · recordatorio cuando se cumplen 6 días desde su último check-in
 // Secretos (en GitHub, nunca en el código): FIREBASE_SA, VAPID_PRIVADA.
 import admin from "firebase-admin";
 import webpush from "web-push";
@@ -88,15 +88,15 @@ async function main() {
     }
   }
 
-  // Check-in cada 7 días: cuando se cumple la semana desde el último (de 9 am a 9 pm hora de PR), un aviso por ciclo
+  // Check-in cada 6 días (un día de margen antes de la semana): cuando se cumplen desde el último (de 9 am a 9 pm hora de PR), un aviso por ciclo
   const pr = new Date(ahora.getTime() - 4 * HORA), hoyPR = pr.toISOString().slice(0, 10);
   if (pr.getUTCHours() >= 9 && pr.getUTCHours() < 21) {
     for (const [uid, c] of clientes) {
       if (uid === coachUid || c.estado !== "activo" || !/^\d{4}-\d{2}-\d{2}$/.test(c.ultimoCheckin || "")) continue;
-      const toca = new Date(Date.parse(c.ultimoCheckin + "T00:00:00Z") + 7 * 24 * HORA).toISOString().slice(0, 10);
+      const toca = new Date(Date.parse(c.ultimoCheckin + "T00:00:00Z") + 6 * 24 * HORA).toISOString().slice(0, 10);
       if (hoyPR < toca) continue;
       avisos.push({ clave: `recordatorio__${uid}__${c.ultimoCheckin}`, para: uid, tag: "checkin", url: URL_APP,
-        title: "⏰ ¡Te toca tu check-in!", body: "Ya pasó una semana. Dile a tu coach tu peso y cómo te sentiste: toma 1 minuto." });
+        title: "⏰ ¡Te toca tu check-in!", body: "Ya puedes hacerlo. Dile a tu coach tu peso y cómo te sentiste: toma 1 minuto." });
     }
   }
 
