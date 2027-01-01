@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 21;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 22;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -698,7 +698,7 @@ function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false, extra 
       <div class="av-wrap">${avatar(c, "g")}${editable ? `<button class="av-cam" data-acc="foto-perfil" aria-label="Cambiar foto">📷</button>` : ""}</div>
       <h2>${esc(c.nombre)}</h2>
       <div class="linea2">${esc(linea)}</div>
-      ${c.objetivo ? `<div class="chips"><span class="chip on">🎯 ${esc(c.objetivo)}</span>${c.plan ? `<span class="chip">📋 ${esc(c.plan)}</span>` : ""}</div>` : ""}
+      ${c.objetivo ? `<div class="chips"><span class="chip on">${esc(c.objetivo)}</span>${c.plan ? `<span class="chip">${esc(c.plan)}</span>` : ""}</div>` : ""}
       ${c.bio ? `<p class="bio">${conEnlaces(c.bio)}</p>` : ""}
       ${extra}
     </div>
@@ -724,7 +724,7 @@ function abrirStats() {
   const min = st.sesiones.reduce((n, x) => n + (+x.duracion || 0), 0);
   const series = st.sesiones.reduce((n, x) => n + (x.series || []).reduce((m, y) => m + (y.s || []).length, 0), 0);
   const horas = min >= 60 ? Math.round(min / 6) / 10 + " h" : min + " min";
-  const h = abrirHoja(`<h2>📊 Stats</h2>
+  const h = abrirHoja(`<h2>Stats</h2>
     ${tarjetaSemana(c, st.sesiones)}
     <div class="stats" style="padding:0;grid-template-columns:repeat(2,1fr)">
       <div class="stat"><b>${e.racha}</b><small>${e.racha ? "🔥 " : ""}Semanas seguidas</small></div>
@@ -741,7 +741,7 @@ function tarjetaDatos(c) {
     ["Estatura", c.altura], ["Días por semana", c.diasSemana], ["Experiencia", c.experiencia], ["Por sesión", c.tiempoSesion], ["Entrena en", c.lugar], ["Horario", c.horario],
     ["Instagram", c.instagram], ["Teléfono", c.telefono], ...(st.coach ? [["Nos conoció por", c.comoNosConociste]] : [])].filter(([, v]) => v);
   const largo = [["Lo que quiere lograr", c.meta], ["Lesiones o molestias", c.lesiones], ["Salud / medicamentos", c.salud]].filter(([, v]) => v);
-  return `<div class="card"><h3>📝 Datos</h3><div class="datos">${d.map(([k, v]) => `<div class="dato"><small>${k}</small><b>${esc(v)}</b></div>`).join("")}
+  return `<div class="card"><h3>Datos</h3><div class="datos">${d.map(([k, v]) => `<div class="dato"><small>${k}</small><b>${esc(v)}</b></div>`).join("")}
     ${largo.map(([k, v]) => `<div class="dato ancho"><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div></div>`;
 }
 function detalleSesion(s) {
@@ -790,12 +790,12 @@ function pintarListaClientes() {
   const correos = new Set(st.clientes.map(c => c.email));
   const inv = st.invit.filter(i => !correos.has(i.id) && (!q || i.id.includes(q) || (i.nombre || "").toLowerCase().includes(q)));
   let h = "";
-  if (pend.length) h += `<div class="sec-tit">🔔 Pidiendo acceso <span class="badge mal">${pend.length}</span></div><div class="lista">` + pend.map(c => `
+  if (pend.length) h += `<div class="sec-tit">Pidiendo acceso <span class="badge mal">${pend.length}</span></div><div class="lista">` + pend.map(c => `
     <div class="item">${avatar(c)}<div class="txt"><b>${esc(c.nombre)}</b><small>${esc(c.email)}</small><small>${esc([c.objetivo, c.nivel].filter(Boolean).join(" · "))}</small></div>
       <div class="meta"><button class="btn ok chico" data-acc="aprobar" data-id="${esc(c.id)}">Aprobar</button><button class="btn-link" style="color:var(--mal);font-size:12px" data-acc="rechazar" data-id="${esc(c.id)}">Rechazar</button></div></div>`).join("") + `</div>`;
   h += `<div class="sec-tit">Activos <span class="der suave">${act.length}</span></div>`;
   h += act.length ? `<div class="lista">${act.map(filaCliente).join("")}</div>` : `<div class="vacio"><b>${q ? "Nadie con ese nombre" : "Todavía no tienes clientes activos"}</b>${q ? "" : "Invita a tu primer cliente con su correo."}</div>`;
-  if (inv.length) h += `<div class="sec-tit">✉️ Invitados (aún sin cuenta)</div><div class="lista">` + inv.map(i => `
+  if (inv.length) h += `<div class="sec-tit">Invitados (aún sin cuenta)</div><div class="lista">` + inv.map(i => `
     <div class="item"><span class="av">✉️</span><div class="txt"><b>${esc(i.nombre || i.id)}</b><small>${esc(i.id)}</small></div>
       <button class="btn-link" style="color:var(--mal)" data-acc="quitar-inv" data-id="${esc(i.id)}">Quitar</button></div>`).join("") + `</div>`;
   if (pausa.length) h += `<div class="sec-tit">⏸ Pausados</div><div class="lista">${pausa.map(filaCliente).join("")}</div>`;
@@ -976,7 +976,7 @@ function vPerfilCoach() {
       ${p.bio ? `<p class="bio">${conEnlaces(p.bio)}</p>` : `<p class="bio suave">Escribe una bio para que tus clientes te conozcan.</p>`}</div>
     <div class="stats"><div class="stat"><b>${act}</b><small>Clientes activos</small></div><div class="stat"><b>${semana}</b><small>Entrenaron esta semana</small></div><div class="stat"><b>${sinLeer}</b><small>Mensajes sin leer</small></div></div></div>
     ${pend ? `<button class="item" data-acc="ir-clientes" style="margin-bottom:12px"><span class="av">🔔</span><div class="txt"><b>${pend} pidiendo acceso</b><small>Toca para aprobar</small></div></button>` : ""}
-    <div class="card"><h3>🏋️ Mi entreno</h3><div class="suave" style="font-size:13.5px;margin-bottom:12px">Entra en modo cliente para hacer tu propia rutina, registrar tus pesos y ver la app tal como la ven tus clientes.</div>
+    <div class="card"><h3>Mi entreno</h3><div class="suave" style="font-size:13.5px;margin-bottom:12px">Entra en modo cliente para hacer tu propia rutina, registrar tus pesos y ver la app tal como la ven tus clientes.</div>
       <div class="fila-btn"><button class="btn sec" data-acc="mi-rutina">📋 ${st.miPerfil?.plan ? "Editar mi rutina" : "Crear mi rutina"}</button><button class="btn" data-acc="modo-cliente">Modo cliente</button></div></div>
     ${DEMO ? "" : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">Salir</button></div>`}
     <div class="firma"><img src="iconos/logo-completo.png" alt="STIER Fitness"><span>${esc(st.me.email)} · Versión ${VERSION}</span></div>`;
@@ -1213,7 +1213,7 @@ function tarjetaCheckin(lista, propio, uid) {
   const fin = hecho ? proxCheckin(u.fecha).getTime() : 0;
   const esquina = hecho ? `<span class="ck-pill" title="Próximo check-in: ${DIAS[new Date(fin).getDay()]} ${new Date(fin).getDate()} de ${MESES[new Date(fin).getMonth()]}">⏱ <b data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</b></span>`
     : propio ? `<button class="ck-pill toca" data-acc="hacer-checkin">${u ? "⏰ Hacer check-in" : "＋ Primer check-in"}</button>` : "";
-  return `<div class="card ck-card"><h3>📋 Check-in${esquina}</h3>
+  return `<div class="card ck-card"><h3>Check-in${esquina}</h3>
     ${u ? `<div class="ck-ult"><div><small>Último · ${diaHumano(u.fecha).toLowerCase()}</small><b>${esc(u.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo" title="${animo(u.animo)[2]}">${animo(u.animo)[1]}</span></div>`
       : `<div class="suave" style="font-size:13.5px">${propio ? "Cada semana dile a tu coach cómo vas: tu peso, cómo te sientes y fotos si quieres." : "Todavía no ha hecho ningún check-in."}</div>`}
     ${ver ? `<div style="margin-top:8px">${ver}</div>` : ""}
@@ -1275,11 +1275,11 @@ function vPerfil() {
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
   const ult = st.checkins[0], toca = tocaCheckin(ult?.fecha), fin = toca ? 0 : proxCheckin(ult.fecha).getTime();
   const ckBtn = toca
-    ? `<button class="ck-caja toca" data-acc="hacer-checkin"><em>📋</em><span><b>${ult ? "¡Te toca tu check-in!" : "Haz tu primer check-in"}</b><small>Tu peso y cómo te sentiste · 1 minuto</small></span><i>›</i></button>`
-    : `<button class="ck-caja" data-acc="checkins"><em>✅</em><span><b>Check-in listo</b><small>Próximo en <strong data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</strong></small></span><i>›</i></button>`;
+    ? `<button class="ck-caja toca" data-acc="hacer-checkin"><em><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></em><span><b>${ult ? "¡Te toca tu check-in!" : "Haz tu primer check-in"}</b><small>Tu peso y cómo te sentiste · 1 minuto</small></span><i>›</i></button>`
+    : `<button class="ck-caja" data-acc="checkins"><em><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#3ecf8e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></em><span><b>Check-in listo</b><small>Próximo en <strong data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</strong></small></span><i>›</i></button>`;
   $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: ckBtn })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
-    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">📊 Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
+    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">Mis check-ins</button>` : ""}</div>
     ${tarjetaDatos(c)}
     ${st.esCoach ? `<button class="btn ancho" data-acc="modo-coach" style="margin-bottom:10px">Volver a modo coach</button>` : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">${DEMO ? "Cambiar a coach (prueba)" : "Salir"}</button></div>`}
     <div class="firma"><img src="iconos/logo-completo.png" alt="STIER Fitness"><span>Coaching 1:1 · Versión ${VERSION}</span></div>`;
@@ -1454,7 +1454,7 @@ const ACC = {
   },
   "copiar-plan": () => {
     const l = st.clientes.filter(c => c.plan && c.id !== st.edit.uid);
-    const h = abrirHoja(`<h2>Copiar plan de…</h2><div class="lista">${l.length ? l.map(c => `<button class="item" data-cp="${esc(c.id)}">${avatar(c)}<div class="txt"><b>${esc(c.nombre)}</b><small>📋 ${esc(c.plan)}</small></div></button>`).join("")
+    const h = abrirHoja(`<h2>Copiar plan de…</h2><div class="lista">${l.length ? l.map(c => `<button class="item" data-cp="${esc(c.id)}">${avatar(c)}<div class="txt"><b>${esc(c.nombre)}</b><small>${esc(c.plan)}</small></div></button>`).join("")
       : `<div class="vacio">Ningún otro cliente tiene plan todavía.</div>`}</div>`);
     h.onclick = async ev => { const x = ev.target.closest("[data-cp]"); if (!x) return; h.onclick = null; cerrarHoja();
       try { const p = await api.getPlan(x.dataset.cp); if (p) { delete p.actualizado; st.edit.plan = p; st.edit.sucio = true; render(); toast("Plan copiado. Ajústalo y guarda."); } } catch (e) { toast(msgError(e)); } };

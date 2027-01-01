@@ -423,3 +423,75 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .ck-caja.toca em { background: rgba(255,255,255,.18); }
 .ck-caja.toca small, .ck-caja.toca i { color: rgba(255,255,255,.85); }
 .ck-caja:active { transform: scale(.98); }
+
+/* ==========================================================================
+   Estética refinada: menos "videojuego". Sin brillos, sin mayúsculas en botones,
+   Bebas solo en títulos grandes, esquinas más suaves y menos recuadros.
+   ========================================================================== */
+:root { --card: #0f0f12; --card2: #17171b; --linea: rgba(255,255,255,.07); --r: 22px; --azul: #5863fb; }
+/* Sin brillos ni sombras de colores */
+.btn, .btn.ok, .dia.on, .descanso, .crono, .ck-caja.toca, .res-img img, .av.g { box-shadow: none !important; }
+.av.g { border-width: 2px; box-shadow: 0 0 0 4px var(--card) !important; }
+.carga-logo { filter: none; }
+/* Tarjetas: planas, esquinas suaves, borde apenas visible */
+.card, .item, .perfil { background: var(--card); border: 1px solid var(--linea); }
+.card { border-radius: var(--r); padding: 16px; }
+.item { border-radius: 18px; }
+.dato, .stat { background: var(--card2); border: 0; border-radius: 14px; }
+.chip { border: 0; background: var(--card2); }
+.chip.on { background: rgba(88,99,251,.18); color: #c7cbff; }
+/* Botones: texto normal, sin mayúsculas, sin degradado */
+.btn { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 15.5px; letter-spacing: 0; text-transform: none; padding: 13px 18px; border-radius: 16px; background: var(--acento); }
+.btn.sec { background: var(--card2); border: 0; font-weight: 600; font-size: 15px; }
+.btn.peligro { border: 0; background: rgba(255,93,108,.1); font-weight: 600; font-size: 15px; }
+.btn.ok { background: var(--ok); color: #07130d; }
+.btn.empezar { font-size: 16px; padding: 14px; }
+/* Títulos de tarjeta: normales, no en Bebas */
+.card h3, .dia b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 16.5px; letter-spacing: 0; line-height: 1.25; }
+.sec-tit { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--suave); }
+.sec-tit::before { display: none; }
+/* Números: limpios, sin plateado */
+.stat b, .anillo span, .ck-ult b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; letter-spacing: -.5px; background: none; color: var(--txt); -webkit-background-clip: initial; background-clip: initial; }
+.stat b { font-size: 24px; padding: 0; }
+.stat small { text-transform: none; font-size: 12px; letter-spacing: 0; font-weight: 500; }
+.anillo span { font-size: 18px; }
+.anillo-fila .txt b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 16.5px; letter-spacing: 0; }
+.ck-ult b { font-size: 26px; }
+/* Perfil: portada más sobria */
+.portada { background: linear-gradient(160deg, #15151b 0%, #0b0b0e 100%); }
+.portada::after { opacity: .07; }
+.perfil h2 { font-size: 30px; }
+.av-cam { background: var(--card2); border-color: var(--card); }
+/* "Hoy toca": sin borde azul ni degradado */
+.hoy-toca { border-color: var(--linea); background: var(--card); }
+.item.hoy-toca .txt .eti { font-family: Barlow, system-ui, sans-serif; font-size: 12.5px; font-weight: 600; letter-spacing: .3px; color: var(--suave) !important; }
+.item.hoy-toca .txt b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -.2px; background: none; color: var(--txt); -webkit-background-clip: initial; background-clip: initial; }
+.hoy-toca .ir { font-family: Barlow, system-ui, sans-serif; font-size: 15px; font-weight: 600; letter-spacing: 0; background: var(--acento); padding: 9px 14px; border-radius: 999px; }
+/* Rutina */
+.dia { border: 0; background: var(--card2); border-radius: 16px; }
+.dia.on { background: var(--acento); }
+.dia small { letter-spacing: .3px; }
+.serie .n { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 15px; color: var(--suave); }
+.crono { background: var(--card2); border: 1px solid var(--linea); }
+.crono small { font-family: Barlow, system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .3px; opacity: 1; color: var(--suave); }
+.crono b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 30px; letter-spacing: -.5px; }
+.crono button { font-family: Barlow, system-ui, sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0; background: rgba(255,255,255,.08); border-radius: 999px; padding: 9px 14px; }
+.descanso { background: var(--card2); border: 1px solid var(--linea); }
+.descanso b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -.5px; }
+.descanso button { background: rgba(255,255,255,.08); border-radius: 999px; }
+.desc-opc button { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 22px; letter-spacing: 0; border: 0; padding: 16px 0; }
+.semana button { font-family: Barlow, system-ui, sans-serif; font-size: 14px; font-weight: 600; border: 0; }
+.semana button.on { background: var(--acento); }
+/* Check-in del perfil */
+.ck-caja { border: 0; }
+.ck-caja.toca { background: var(--acento); }
+.ck-caja em { border-radius: 50%; }
+.ck-timer b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -.3px; }
+.ck-msg small { font-family: Barlow, system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .3px; }
+.ck-msg b { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -.3px; }
+/* Chat y pestañas */
+.burb.yo, .componer .ico.enviar, .chip.on, .pasos i.on { background-image: none; }
+.burb.yo, .componer .ico.enviar, .pasos i.on { background-color: var(--acento); }
+.tabs { border-top: 1px solid var(--linea); }
+.top { border-bottom: 1px solid var(--linea); }
+.resumen h2 { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0; }
