@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nueva contraseña · STIER Fitness</title>
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* Página de STIER para cambiar la contraseña (abre desde el enlace del correo de Firebase) */
+  body { min-height: 100dvh; display: grid; place-items: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom)); }
+  .caja { width: 100%; max-width: 400px; }
+  .logo { display: block; width: 190px; margin: 0 auto 26px; }
+  h1 { margin: 0 0 6px; text-align: center; font-family: var(--ancha); font-weight: 400; font-size: 34px; letter-spacing: 1.5px; line-height: 1;
+    background: var(--plata); -webkit-background-clip: text; background-clip: text; color: transparent; padding-top: .14em; }
+  .sub { text-align: center; color: var(--suave); font-size: 14.5px; margin: 0 0 22px; }
+  .sub b { color: var(--txt); font-weight: 600; }
+  .campo { margin-bottom: 14px; }
+  .campo .lbl { font-size: 13px; margin-bottom: 5px; }
+  .pass input { padding-right: 44px; }
+  .err { color: var(--mal); font-size: 14px; min-height: 20px; margin: 2px 0 10px; text-align: center; }
+  .ok-ico { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(62,207,142,.12); color: var(--ok); }
+  .centro { text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="caja">
+  <img class="logo" src="iconos/logo-completo.png" alt="STIER Fitness">
+
+  <section id="cargando" class="centro"><div class="spin" style="margin:0 auto"></div></section>
+
+  <form id="form" hidden novalidate>
+    <h1>Nueva contraseña</h1>
+    <p class="sub">Para <b id="correo"></b></p>
+    <div class="campo"><span class="lbl">Contraseña nueva</span>
+      <span class="pass"><input id="p1" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required><button type="button" data-ojo aria-label="Ver contraseña">👁</button></span></div>
+    <div class="campo"><span class="lbl">Repite la contraseña</span>
+      <span class="pass"><input id="p2" type="password" autocomplete="new-password" required><button type="button" data-ojo aria-label="Ver contraseña">👁</button></span></div>
+    <div class="err" id="err"></div>
+    <button class="btn ancho" id="guardar" type="submit">Guardar contraseña</button>
+  </form>
+
+  <section id="listo" class="centro" hidden>
+    <div class="ok-ico"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+    <h1>¡Listo!</h1>
+    <p class="sub">Tu contraseña se cambió. Ya puedes entrar con la nueva.</p>
+    <a class="btn ancho" href="./" style="display:block;text-decoration:none">Entrar a STIER</a>
+  </section>
+
+  <section id="malo" class="centro" hidden>
+    <h1>Enlace vencido</h1>
+    <p class="sub" id="malo-txt">Este enlace ya se usó o expiró. Pide uno nuevo desde la app en “¿Olvidaste tu contraseña?”.</p>
+    <a class="btn ancho" href="./" style="display:block;text-decoration:none">Ir a STIER</a>
+  </section>
+</main>
+
+<script type="module">
+import { firebaseConfig } from "./config.js";
+const V = "https://www.gstatic.com/firebasejs/11.0.2/";
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const modo = q.get("mode"), codigo = q.get("oobCode");
+const ver = id => { for (const s of ["cargando", "form", "listo", "malo"]) $(s).hidden = s !== id; };
+
+// Otros correos de Firebase (verificar correo, etc.) siguen usando la página normal de Firebase
+if (modo && modo !== "resetPassword") location.replace(`https://${firebaseConfig.authDomain}/__/auth/action${location.search}`);
+else if (!codigo) ver("malo");
+else {
+  const [{ initializeApp }, FA] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js")]);
+  const auth = FA.getAuth(initializeApp(firebaseConfig)); auth.languageCode = "es";
+  try {
+    $("correo").textContent = await FA.verifyPasswordResetCode(auth, codigo);
+    ver("form"); $("p1").focus();
+  } catch { ver("malo"); }
+
+  document.querySelectorAll("[data-ojo]").forEach(b => b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; });
+  $("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const p1 = $("p1").value, p2 = $("p2").value, err = $("err"); err.textContent = "";
+    if (p1.length < 6) return err.textContent = "La contraseña necesita mínimo 6 caracteres.";
+    if (p1 !== p2) return err.textContent = "Las contraseñas no son iguales.";
+    const b = $("guardar"); b.disabled = true; b.textContent = "Guardando…";
+    try { await FA.confirmPasswordReset(auth, codigo, p1); ver("listo"); }
+    catch (e) {
+      b.disabled = false; b.textContent = "Guardar contraseña";
+      if (e.code === "auth/weak-password") err.textContent = "Esa contraseña es muy débil. Prueba otra más larga.";
+      else if (e.code === "auth/expired-action-code" || e.code === "auth/invalid-action-code") ver("malo");
+      else err.textContent = "No se pudo guardar. Revisa tu internet e intenta otra vez.";
+    }
+  };
+}
+</script>
+</body>
+</html>
