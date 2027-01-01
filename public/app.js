@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 15;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 16;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -601,7 +601,7 @@ const vistaActual = () => st.pila.at(-1) || { v: st.tab };
 const DEPS = {
   clientes: ["clientes", "chats", "invit"], chats: ["chats", "clientes"], perfilCoach: ["coach", "clientes", "chats"],
   cliente: ["clientes", "ver", "chats"], plan: [], chat: ["coach", "clientes", "chat", "chats"],
-  entreno: ["plan", "sesiones", "yo"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"]
+  entreno: ["plan", "sesiones", "yo", "checkins"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"]
 };
 function nombreVista() {
   if (!st.coach && st.yo && st.yo.estado !== "activo") return "espera";
@@ -680,6 +680,7 @@ function render(navego = false) {
   if (pagTit?.titulo) main.insertAdjacentHTML("afterbegin", `<div class="pag-tit"><h1>${esc(pagTit.titulo)}</h1>${pagTit.sub ? `<small>${esc(pagTit.sub)}</small>` : ""}</div>`);
   if (nv !== "chat") window.scrollTo(0, navego ? 0 : scroll);
   $("descanso").hidden = !descanso || nv !== "entreno";
+  actualizarFab(nv);
   ultimaVistaClave = clave;
 }
 
@@ -1152,9 +1153,9 @@ function empezarDescanso(seg, ejercicio) {
     if (r <= 0) { vibrar([200, 100, 200]); toast("¡A la siguiente serie! 💪"); pararDescanso(); return; }
     descanso.t = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
   };
-  $("descanso").hidden = nombreVista() !== "entreno"; tick();
+  $("descanso").hidden = nombreVista() !== "entreno"; actualizarFab(); tick();
 }
-function pararDescanso() { if (descanso?.t) clearTimeout(descanso.t); descanso = null; $("descanso").hidden = true; }
+function pararDescanso() { if (descanso?.t) clearTimeout(descanso.t); descanso = null; $("descanso").hidden = true; actualizarFab(); }
 $("descanso").onclick = ev => {
   const b = ev.target.closest("[data-d]"); if (!b || !descanso) return;
   if (b.dataset.d === "x") { pararDescanso(); return; }
@@ -1180,6 +1181,14 @@ setInterval(() => document.querySelectorAll("[data-cuenta]").forEach(el => {
   if (falta <= 0) { el.removeAttribute("data-cuenta"); if (nombreVista?.() !== "chat") render(); return; }
   el.textContent = fmtCuenta(falta); const bar = el.closest(".ck-timer")?.querySelector("i"); if (bar) bar.style.width = (100 - falta / SEM_MS * 100).toFixed(1) + "%";
 }), 30000);
+/* Botón flotante en la esquina cuando al cliente le toca el check-in */
+function actualizarFab(nv = nombreVista()) {
+  const f = $("fab-ck"); if (!f) return;
+  const ver = !st.coach && st.yo?.estado === "activo" && (nv === "perfil" || nv === "entreno") && !(descanso && nv === "entreno") && tocaCheckin(st.checkins?.[0]?.fecha);
+  f.hidden = !ver;
+  if (ver) f.innerHTML = st.checkins?.length ? "📋 <span>Check-in</span>" : "📋 <span>Primer check-in</span>";
+}
+setInterval(() => { if (!$("app").hidden) actualizarFab(); }, 60000);
 function timerCheckin(f, propio) {
   const fin = proxCheckin(f).getTime(), falta = fin - Date.now();
   return `<div class="ck-timer"><div><span>${propio ? "Próximo check-in en" : "Le toca el próximo en"}</span><b data-cuenta="${fin}">${fmtCuenta(falta)}</b></div>
@@ -1255,8 +1264,7 @@ function vPerfil() {
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
   $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
-    ${tarjetaCheckin(st.checkins, true)}
-    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button></div>
+    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
     ${tarjetaSemana(c, st.sesiones)}
     ${tarjetaDatos(c)}
     ${tarjetaAvisos()}
@@ -1510,4 +1518,5 @@ async function alternarAvisos(b) {
   pintarAvisos();
 }
 
+$("fab-ck").onclick = () => abrirCheckin();
 iniciar();
