@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 22;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 23;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -891,6 +891,8 @@ async function guardarPlan() {
 }
 
 /* ---------- COACH: Chats ---------- */
+// El coach también aparece en sus chats cuando se escribe desde el modo cliente
+const clienteOYo = id => st.clientes.find(x => x.id === id) || (id === st.me?.uid ? { ...(st.miPerfil || {}), id, nombre: (st.miPerfil?.nombre || "Yo") + " (modo cliente)", estado: "activo" } : null);
 function vChats() {
   const total = st.chats.reduce((n, c) => n + (c.sinLeerCoach || 0), 0);
   cabecera("Chats", total ? `${total} sin leer` : "Todo al día");
@@ -898,7 +900,7 @@ function vChats() {
     <div class="fila-btn" style="margin-bottom:12px"><button class="btn" data-acc="nuevo-chat">＋ Nuevo chat</button></div><div id="lista-chats" class="lista"></div>`;
   const pintar = () => {
     const q = $("buscar-chat").value.trim().toLowerCase();
-    const l = st.chats.map(ch => ({ ch, c: st.clientes.find(x => x.id === ch.id) })).filter(x => x.c && x.c.estado !== "pendiente")
+    const l = st.chats.map(ch => ({ ch, c: clienteOYo(ch.id) })).filter(x => x.c && x.c.estado !== "pendiente")
       .filter(x => !q || (x.c.nombre || "").toLowerCase().includes(q))
       .sort((a, b) => (aFecha(b.ch.actualizado) || 0) - (aFecha(a.ch.actualizado) || 0));
     $("lista-chats").innerHTML = l.length ? l.map(({ ch, c }) => `<button class="item" data-acc="chat-cliente" data-id="${esc(c.id)}">${avatar(c)}
@@ -913,7 +915,7 @@ function vChats() {
 let chatPintado = null;
 function vChat(v) {
   const uid = st.coach ? v.uid : st.me.uid;
-  if (st.coach) { const c = st.clientes.find(x => x.id === uid) || { nombre: "Cliente" }; cabecera(c.nombre, [c.objetivo, c.plan].filter(Boolean).join(" · "), avatar(c, "p")); }
+  if (st.coach) { const c = clienteOYo(uid) || { nombre: "Cliente" }; cabecera(c.nombre, [c.objetivo, c.plan].filter(Boolean).join(" · "), avatar(c, "p")); }
   else { const p = st.perfilCoach || { nombre: "Coach" }; cabecera(p.nombre || "Tu coach", "Tu coach · STIER Fitness", avatarCoach(p, "p")); }
   if (chatPintado === uid) { pintarMsgs(); ajustarChat(); leer(); return; }
   chatPintado = uid;
