@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 20;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 21;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -680,7 +680,6 @@ function render(navego = false) {
   if (pagTit?.titulo) main.insertAdjacentHTML("afterbegin", `<div class="pag-tit"><h1>${esc(pagTit.titulo)}</h1>${pagTit.sub ? `<small>${esc(pagTit.sub)}</small>` : ""}</div>`);
   if (nv !== "chat") window.scrollTo(0, navego ? 0 : scroll);
   $("descanso").hidden = !descanso || nv !== "entreno";
-  actualizarFab(nv);
   pintarCampana();
   const ed = $("top-editar"); ed.hidden = !(nv === "perfil" || nv === "perfilCoach"); ed.dataset.acc = nv === "perfilCoach" ? "editar-coach" : "editar-perfil";
   $("app").querySelector(".top").classList.toggle("con-editar", !ed.hidden);
@@ -1173,9 +1172,9 @@ function empezarDescanso(seg, ejercicio) {
     if (r <= 0) { vibrar([200, 100, 200]); toast("¡A la siguiente serie! 💪"); pararDescanso(); return; }
     descanso.t = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
   };
-  $("descanso").hidden = nombreVista() !== "entreno"; actualizarFab(); tick();
+  $("descanso").hidden = nombreVista() !== "entreno"; tick();
 }
-function pararDescanso() { if (descanso?.t) clearTimeout(descanso.t); descanso = null; $("descanso").hidden = true; actualizarFab(); }
+function pararDescanso() { if (descanso?.t) clearTimeout(descanso.t); descanso = null; $("descanso").hidden = true; }
 $("descanso").onclick = ev => {
   const b = ev.target.closest("[data-d]"); if (!b || !descanso) return;
   if (b.dataset.d === "x") { pararDescanso(); return; }
@@ -1201,14 +1200,6 @@ setInterval(() => document.querySelectorAll("[data-cuenta]").forEach(el => {
   if (falta <= 0) { el.removeAttribute("data-cuenta"); if (nombreVista?.() !== "chat") render(); return; }
   el.textContent = fmtCuenta(falta); const bar = el.closest(".ck-timer")?.querySelector("i"); if (bar) bar.style.width = (100 - falta / SEM_MS * 100).toFixed(1) + "%";
 }), 30000);
-/* Botón flotante en la esquina cuando al cliente le toca el check-in */
-function actualizarFab(nv = nombreVista()) {
-  const f = $("fab-ck"); if (!f) return;
-  const ver = !st.coach && st.yo?.estado === "activo" && (nv === "perfil" || nv === "entreno") && !(descanso && nv === "entreno") && tocaCheckin(st.checkins?.[0]?.fecha);
-  f.hidden = !ver;
-  if (ver) f.innerHTML = st.checkins?.length ? "📋 <span>Check-in</span>" : "📋 <span>Primer check-in</span>";
-}
-setInterval(() => { if (!$("app").hidden) actualizarFab(); }, 60000);
 function timerCheckin(f, propio) {
   const fin = proxCheckin(f).getTime(), falta = fin - Date.now();
   return `<div class="ck-timer"><div><span>${propio ? "Próximo check-in en" : "Le toca el próximo en"}</span><b data-cuenta="${fin}">${fmtCuenta(falta)}</b></div>
@@ -1282,9 +1273,11 @@ function vPerfil() {
   const c = st.yo, p = st.perfilCoach || {};
   cabecera("");
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
-  const sinLeer = st.chat?.sinLeerCliente || 0;
-  const chatBtn = `<button class="chat-coach" data-acc="ir-chat">${avatarCoach(p, "p")}<span><b>Chat con ${esc((p.nombre || "tu coach").split(" ")[0])}</b><small>Tu coach · STIER Fitness</small></span>${sinLeer ? `<i class="badge">${sinLeer}</i>` : "<em>💬</em>"}</button>`;
-  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: chatBtn })}
+  const ult = st.checkins[0], toca = tocaCheckin(ult?.fecha), fin = toca ? 0 : proxCheckin(ult.fecha).getTime();
+  const ckBtn = toca
+    ? `<button class="ck-caja toca" data-acc="hacer-checkin"><em>📋</em><span><b>${ult ? "¡Te toca tu check-in!" : "Haz tu primer check-in"}</b><small>Tu peso y cómo te sentiste · 1 minuto</small></span><i>›</i></button>`
+    : `<button class="ck-caja" data-acc="checkins"><em>✅</em><span><b>Check-in listo</b><small>Próximo en <strong data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</strong></small></span><i>›</i></button>`;
+  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: ckBtn })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
     <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">📊 Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
     ${tarjetaDatos(c)}
@@ -1553,7 +1546,6 @@ async function alternarAvisos(b) {
   pintarAvisos();
 }
 
-$("fab-ck").onclick = () => abrirCheckin();
 $("top-campana").onclick = () => abrirAvisos();
 $("top-editar").onclick = ev => ACC[ev.currentTarget.dataset.acc]?.(ev.currentTarget, ev);
 iniciar();
