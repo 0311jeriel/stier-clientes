@@ -412,3 +412,9 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .top-campana:active { background: var(--card2); }
 .top-campana.on { color: #d9dbe6; }
 .top-campana.falta::after { content: ""; position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 2px #000; }
+
+/* Editar perfil (arriba a la derecha, solo en Perfil) */
+.top-editar { display: none; }
+.top.centrada .top-editar:not([hidden]) { display: grid; place-items: center; position: absolute; right: 10px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #9a9aa6; }
+.top-editar:active { background: var(--card2); }
+.top.centrada.con-editar .demo-tag { right: 56px; }

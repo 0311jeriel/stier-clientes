@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 17;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 18;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -682,6 +682,8 @@ function render(navego = false) {
   $("descanso").hidden = !descanso || nv !== "entreno";
   actualizarFab(nv);
   pintarCampana();
+  const ed = $("top-editar"); ed.hidden = !(nv === "perfil" || nv === "perfilCoach"); ed.dataset.acc = nv === "perfilCoach" ? "editar-coach" : "editar-perfil";
+  $("app").querySelector(".top").classList.toggle("con-editar", !ed.hidden);
   ultimaVistaClave = clave;
 }
 
@@ -956,7 +958,6 @@ function vPerfilCoach() {
       ${p.bio ? `<p class="bio">${conEnlaces(p.bio)}</p>` : `<p class="bio suave">Escribe una bio para que tus clientes te conozcan.</p>`}</div>
     <div class="stats"><div class="stat"><b>${act}</b><small>Clientes activos</small></div><div class="stat"><b>${semana}</b><small>Entrenaron esta semana</small></div><div class="stat"><b>${sinLeer}</b><small>Mensajes sin leer</small></div></div></div>
     ${pend ? `<button class="item" data-acc="ir-clientes" style="margin-bottom:12px"><span class="av">🔔</span><div class="txt"><b>${pend} pidiendo acceso</b><small>Toca para aprobar</small></div></button>` : ""}
-    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-coach">✏️ Editar mi perfil</button></div>
     <div class="card"><h3>🏋️ Mi entreno</h3><div class="suave" style="font-size:13.5px;margin-bottom:12px">Entra en modo cliente para hacer tu propia rutina, registrar tus pesos y ver la app tal como la ven tus clientes.</div>
       <div class="fila-btn"><button class="btn sec" data-acc="mi-rutina">📋 ${st.miPerfil?.plan ? "Editar mi rutina" : "Crear mi rutina"}</button><button class="btn" data-acc="modo-cliente">Modo cliente</button></div></div>
     ${DEMO ? "" : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">Salir</button></div>`}
@@ -1264,7 +1265,7 @@ function vPerfil() {
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
   $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
-    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
+    ${st.checkins.length ? `<button class="btn sec ancho" data-acc="checkins" style="margin-bottom:12px">📋 Mis check-ins</button>` : ""}
     ${tarjetaSemana(c, st.sesiones)}
     ${tarjetaDatos(c)}
     <div class="card"><h3>Tu coach</h3><div class="coach-card">${avatarCoach(p)}<div class="txt"><b>${esc(p.nombre || "Coach")}</b><small>${esc(p.bio || "STIER Fitness")}</small></div></div>
@@ -1535,4 +1536,5 @@ async function alternarAvisos(b) {
 
 $("fab-ck").onclick = () => abrirCheckin();
 $("top-campana").onclick = () => abrirAvisos();
+$("top-editar").onclick = ev => ACC[ev.currentTarget.dataset.acc]?.(ev.currentTarget, ev);
 iniciar();
