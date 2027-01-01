@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 25;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 26;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -273,7 +273,7 @@ function datosDemo() {
     coach: { nombre: "Jeriel", bio: "Coach de STIER Fitness 🇵🇷 · Entreno de fuerza e hipertrofia. Te escribo todos los lunes para revisar tu semana.", foto: null },
     clientes: {
       c1: { email: "carlos@demo.com", nombre: "Carlos Rivera", estado: "activo", objetivo: "Ganar músculo", nivel: "Intermedio", edad: 24, peso: 172, altura: "5'10\"",
-        diasSemana: 4, lesiones: "Molestia leve en hombro derecho", bio: "Estudiante de la UPR. Quiero subir 10 lb limpio para el verano.", plan: plan.nombre, creado: hace(40), ultimaActividad: hace(1) },
+        diasSemana: 4, lesiones: "Molestia leve en hombro derecho", bio: "Estudiante de la UPR. Quiero subir 10 lb limpio para el verano.", plan: plan.nombre, creado: hace(40), ultimaActividad: hace(1), conChat: true, conCheckins: true },
       c2: { email: "andrea@demo.com", nombre: "Andrea López", estado: "activo", objetivo: "Perder grasa", nivel: "Principiante", edad: 29, peso: 150, altura: "5'4\"",
         diasSemana: 3, lesiones: "", bio: "Primera vez con coach 💪", creado: hace(6) },
       c3: { email: "luis@demo.com", nombre: "Luis Ortiz", estado: "pendiente", objetivo: "Fuerza", nivel: "Avanzado", edad: 31, peso: 195, altura: "6'0\"", diasSemana: 5, lesiones: "", bio: "", creado: hace(0, 9) }
@@ -388,7 +388,7 @@ function alEntrar(u) {
   unsubBase.push(api.onCoach(p => { st.perfilCoach = p || { nombre: "Coach STIER" }; cambio("coach"); }));
   if (st.coach) {
     st.tab = "clientes";
-    unsubBase.push(api.onClientes(l => { st.miPerfil = l.find(c => c.id === u.uid) || null; st.clientes = l.filter(c => c.id !== u.uid); cambio("clientes"); }));
+    unsubBase.push(api.onClientes(l => { st.miPerfil = l.find(c => c.id === u.uid) || null; st.clientes = l.map(c => c.id === u.uid ? { ...c, soyYo: true } : c); cambio("clientes"); }));
     unsubBase.push(api.onChats(l => { st.chats = l; cambio("chats"); }));
     unsubBase.push(api.onInvitaciones(l => { st.invit = l; cambio("invit"); }));
     mostrar("app");
@@ -412,7 +412,7 @@ function alEntrar(u) {
         unsubBase.push(api.onPlan(u.uid, p => { st.plan = p; cambio("plan"); }));
         unsubBase.push(api.onSesiones(u.uid, l => { st.sesiones = l; cambio("sesiones"); }));
         unsubBase.push(api.onCheckins(u.uid, l => { st.checkins = l; cambio("checkins"); }));
-        if (IR?.ir === "chat") st.tab = "chat"; else if (IR?.ir === "rutina") st.tab = "entreno";
+        if (IR?.ir === "chat" && conChat(st.yo)) st.tab = "chat"; else if (IR?.ir === "rutina") st.tab = "entreno";
         IR = null;
         unsubBase.push(api.onChat(u.uid, ch => { st.chat = ch; cambio("chat"); }));
       }
@@ -610,6 +610,7 @@ const DEPS = {
 };
 function nombreVista() {
   if (!st.coach && st.yo && st.yo.estado !== "activo") return "espera";
+  if (!st.coach && st.yo && !conChat(st.yo) && st.tab === "chat" && !st.pila.length) st.tab = "perfil";
   const v = vistaActual().v; return st.coach && v === "perfil" ? "perfilCoach" : v;
 }
 function cambio(que) {
@@ -651,7 +652,7 @@ function pintarTabs() {
   const pend = st.clientes.filter(c => c.estado === "pendiente").length;
   const tabs = st.coach
     ? [["clientes", "🏋️", "Clientes", pend], ["chats", "💬", "Chats", sinLeer], ["perfil", "👤", "Perfil", 0]]
-    : [["perfil", "👤", "Perfil", 0], ["entreno", "🏋️", "Rutina", 0], ["chat", "💬", "Chat", sinLeer]];
+    : [["perfil", "👤", "Perfil", 0], ["entreno", "🏋️", "Rutina", 0], ...(conChat(st.yo) ? [["chat", "💬", "Chat", sinLeer]] : [])];
   const activa = st.pila[0]?.v === "chat" && st.coach ? "chats" : st.tab;
   $("tabs").innerHTML = tabs.map(([k, i, n, b]) => `<button data-tab="${k}" class="${activa === k ? "on" : ""}"><i>${ICONOS[k === "chats" ? "chat" : k]}</i>${n}${b ? `<span class="punto">${b > 99 ? "99+" : b}</span>` : ""}</button>`).join("");
 }
@@ -778,12 +779,13 @@ function vClientes() {
   pintarListaClientes();
   $("buscar").oninput = ev => { st.filtro = ev.target.value; pintarListaClientes(); };
 }
+const conChat = c => c?.conChat === true, conCk = c => c?.conCheckins === true;
 function filaCliente(c) {
   const ch = st.chats.find(x => x.id === c.id), sinLeer = ch?.sinLeerCoach || 0;
   const act = c.ultimaActividad ? "Entrenó " + haceCuanto(c.ultimaActividad) : "Aún no registra entrenos";
   return `<button class="item" data-acc="abrir-cliente" data-id="${esc(c.id)}">${avatar(c)}
-    <div class="txt"><b>${esc(c.nombre)}</b><small>${esc([c.objetivo, c.plan ? "📋 " + c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
-    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">⏰ Check-in</span>` : ""}</div></button>`;
+    <div class="txt"><b>${esc(c.nombre)}${c.soyYo ? ' <span class="etq">Tú · prueba</span>' : ""}</b><small>${esc([c.objetivo, c.plan ? "📋 " + c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
+    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !conCk(c) ? "" : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">⏰ Check-in</span>` : ""}</div></button>`;
 }
 function pintarListaClientes() {
   const q = st.filtro.trim().toLowerCase();
@@ -815,21 +817,25 @@ function vClienteDet(v) {
   const plan = st.ver.plan, ses = st.ver.sesiones;
   const sinLeer = st.chats.find(x => x.id === c.id)?.sinLeerCoach || 0;
   $("vista").innerHTML = `${tarjetaPerfil(c, ses)}
+    <div class="card serv"><h3>Servicios<span class="der suave" style="font-weight:500;font-size:12.5px">Para clientes que pagan</span></h3>
+      <button class="interr ${conChat(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conChat"><span><b>Chat con el coach</b><small>${conChat(c) ? "Puede escribirte" : "No ve la pestaña de Chat"}</small></span><i></i></button>
+      <button class="interr ${conCk(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conCheckins"><span><b>Check-ins</b><small>${conCk(c) ? "Cada 6 días, con recordatorio" : "No ve el check-in"}</small></span><i></i></button>
+    </div>
     <div class="fila-btn" style="margin-bottom:12px">
-      <button class="btn" data-acc="chat-cliente" data-id="${esc(c.id)}">💬 Chat${sinLeer ? ` (${sinLeer})` : ""}</button>
+      ${conChat(c) ? `<button class="btn" data-acc="chat-cliente" data-id="${esc(c.id)}">💬 Chat${sinLeer ? ` (${sinLeer})` : ""}</button>` : ""}
       <button class="btn sec" data-acc="editar-plan" data-id="${esc(c.id)}">📋 ${plan ? "Editar rutina" : "Crear rutina"}</button>
     </div>
     <button class="btn sec ancho" data-acc="editar-perfil" data-id="${esc(c.id)}" style="margin:-4px 0 12px">✏️ Editar datos de ${esc((c.nombre || "").split(" ")[0])}</button>
     ${c.estado !== "activo" ? `<div class="card" style="border-color:var(--aviso)"><b>Estado: ${esc(c.estado)}</b><div class="suave" style="font-size:13px">No puede registrar entrenos ni escribir en el chat.</div></div>` : ""}
     ${tarjetaSemana(c, ses)}
-    ${tarjetaCheckin(st.ver.checkins, false, c.id)}
+    ${conCk(c) || st.ver.checkins.length ? tarjetaCheckin(st.ver.checkins, false, c.id) : ""}
     <div class="card"><h3>📋 Rutina<span class="der suave" style="font-weight:600;font-size:12px">${plan?.actualizado ? "Actualizado " + haceCuanto(plan.actualizado) : ""}</span></h3>
       ${plan?.dias?.length ? plan.dias.map((d, i) => `<div class="record"><span><b style="color:var(--txt)">${d.semana?.length ? esc(diasDe(d)) : "Día " + (i + 1)}</b> · ${esc(d.titulo)}</span><span class="suave">${(d.ejercicios || []).length} ejercicios</span></div>`).join("")
         : `<div class="suave">Todavía no tiene rutina. Toca “Crear rutina”.</div>`}</div>
     <div class="sec-tit">Últimos entrenos</div>${listaSesiones(ses, 10, true)}
     ${tarjetaDatos(c)}
     <div class="fila-btn">${c.estado === "activo" ? `<button class="btn sec" data-acc="pausar" data-id="${esc(c.id)}">⏸ Pausar</button>` : `<button class="btn ok" data-acc="aprobar" data-id="${esc(c.id)}">▶ Activar</button>`}
-      <button class="btn peligro" data-acc="quitar-cliente" data-id="${esc(c.id)}">Quitar cliente</button></div>`;
+      ${c.soyYo ? "" : `<button class="btn peligro" data-acc="quitar-cliente" data-id="${esc(c.id)}">Quitar cliente</button>`}</div>`;
 }
 
 /* ---------- COACH: editor del plan ---------- */
@@ -1103,58 +1109,101 @@ function empezarEntreno(i) {
 
 /* Resumen al terminar (para compartir en historias, estilo Strava) */
 const cargarImg = src => new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = src; });
-async function tarjetaEntreno(x) {
+// foto: imagen del pump (opcional). Sin foto: fondo negro con el emblema.
+async function tarjetaEntreno(x, foto = null) {
   await Promise.all(['400 100px "Bebas Neue"', '600 40px "Barlow"', '500 40px "Barlow"'].map(f => document.fonts.load(f).catch(() => {})));
   const [logo, emb] = await Promise.all([cargarImg("iconos/logo-completo.png"), cargarImg("iconos/emblema.png")]);
   const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d"), BEBAS = '"Bebas Neue", Impact, sans-serif', BARLOW = 'Barlow, system-ui, sans-serif';
-  const caja = (x0, y0, w, h, rad) => { g.beginPath(); g.moveTo(x0 + rad, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + h, rad); g.arcTo(x0 + w, y0 + h, x0, y0 + h, rad); g.arcTo(x0, y0 + h, x0, y0, rad); g.arcTo(x0, y0, x0 + w, y0, rad); g.closePath(); };
   const espaciado = (t, px) => { try { g.letterSpacing = px + "px"; } catch {} return t; };
-  // Fondo: negro, brillo azul, franjas del logo y el toro de marca de agua
-  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  let rg = g.createRadialGradient(W / 2, 0, 0, W / 2, 0, 1000); rg.addColorStop(0, "rgba(88,99,251,.35)"); rg.addColorStop(1, "rgba(88,99,251,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
-  g.save(); g.translate(W - 30, -60); g.rotate(.42); g.fillStyle = "#5863fb"; g.fillRect(0, 0, 40, 470); g.fillStyle = "rgba(88,99,251,.5)"; g.fillRect(70, 0, 14, 470); g.restore();
-  g.globalAlpha = .07; g.drawImage(emb, W - 760, H - 900, 900, 900 * emb.height / emb.width); g.globalAlpha = 1;
-  // Logo
-  const lw = 560; g.drawImage(logo, (W - lw) / 2, 230, lw, lw * logo.height / logo.width);
-  // Qué entrenó
-  g.textAlign = "center"; g.fillStyle = "#8f97ff"; g.font = `400 58px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 10), W / 2, 820); espaciado("", 0);
-  let fs = 270; const tit = String(x.titulo || "Entreno").toUpperCase();
-  do { g.font = `400 ${fs}px ${BEBAS}`; fs -= 6; } while (g.measureText(tit).width > W - 140 && fs > 90);
-  const pl = g.createLinearGradient(0, 820, 0, 1060); pl.addColorStop(0, "#ffffff"); pl.addColorStop(.55, "#d9dbe6"); pl.addColorStop(1, "#8e91a5");
-  g.fillStyle = pl; g.fillText(tit, W / 2, 1050);
-  // Dos números grandes: tiempo y series
+  const degradado = (y1, y2, a1, a2) => { const l = g.createLinearGradient(0, y1, 0, y2); l.addColorStop(0, `rgba(0,0,0,${a1})`); l.addColorStop(1, `rgba(0,0,0,${a2})`); g.fillStyle = l; g.fillRect(0, Math.min(y1, y2), W, Math.abs(y2 - y1)); };
   const nSeries = x.series.reduce((n, e) => n + e.s.length, 0);
-  const y0 = 1400, cols = [[W / 2 - 250, fmtDur(x.durMs), "TIEMPO"], [W / 2 + 250, String(nSeries), "SERIES"]];
-  g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(W / 2 - 1.5, y0 - 170, 3, 220);
-  for (const [cx, val, lbl] of cols) {
-    g.fillStyle = "#fff"; g.font = `400 ${val.length > 5 ? 170 : 210}px ${BEBAS}`; g.fillText(val, cx, y0);
-    g.fillStyle = "#9a9aa6"; g.font = `600 34px ${BARLOW}`; g.fillText(espaciado(lbl, 6), cx, y0 + 62); espaciado("", 0);
+  const fd = parse(x.fecha), fecha = `${fd.getDate()} ${MESES[fd.getMonth()].slice(0, 3)} ${fd.getFullYear()}`.toUpperCase();
+  const tit = String(x.titulo || "Entreno").toUpperCase();
+  const titulo = (y, max) => {
+    let fs = max; do { g.font = `400 ${fs}px ${BEBAS}`; fs -= 6; } while (g.measureText(tit).width > W - 140 && fs > 80);
+    const pl = g.createLinearGradient(0, y - fs, 0, y); pl.addColorStop(0, "#ffffff"); pl.addColorStop(.55, "#e4e6ef"); pl.addColorStop(1, "#a3a6b8");
+    g.fillStyle = pl; g.fillText(tit, W / 2, y);
+  };
+  const numeros = (y, big) => {
+    const cols = [[W / 2 - 250, fmtDur(x.durMs), "TIEMPO"], [W / 2 + 250, String(nSeries), "SERIES"]];
+    g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(W / 2 - 1.5, y - big * .8, 3, big * 1.05);
+    for (const [cx, val, lbl] of cols) {
+      g.fillStyle = "#fff"; g.font = `400 ${val.length > 5 ? Math.round(big * .82) : big}px ${BEBAS}`; g.fillText(val, cx, y);
+      g.fillStyle = "#b4b4bf"; g.font = `600 32px ${BARLOW}`; g.fillText(espaciado(lbl, 6), cx, y + 58); espaciado("", 0);
+    }
+  };
+  g.textAlign = "center";
+  if (foto) {
+    // Foto de fondo (recortada para llenar) y oscurecida arriba y abajo para que se lea el texto
+    const k = Math.max(W / foto.width, H / foto.height), fw = foto.width * k, fh = foto.height * k;
+    g.drawImage(foto, (W - fw) / 2, (H - fh) / 2, fw, fh);
+    degradado(0, 520, .7, 0); degradado(880, H, 0, .93);
+    const lw = 380; g.drawImage(logo, (W - lw) / 2, 150, lw, lw * logo.height / logo.width);
+    g.fillStyle = "#aab0ff"; g.font = `400 50px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 9), W / 2, 1250); espaciado("", 0);
+    titulo(1440, 200);
+    numeros(1650, 150);
+    g.fillStyle = "#fff"; g.font = `600 38px ${BARLOW}`; g.fillText("@stier_fitness", W / 2, 1800);
+    g.fillStyle = "#a0a0ab"; g.font = `500 28px ${BARLOW}`; g.fillText(espaciado(fecha, 4), W / 2, 1850); espaciado("", 0);
+  } else {
+    // Fondo: negro, brillo azul, franjas del logo y el toro de marca de agua
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(W / 2, 0, 0, W / 2, 0, 1000); rg.addColorStop(0, "rgba(88,99,251,.35)"); rg.addColorStop(1, "rgba(88,99,251,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(W - 30, -60); g.rotate(.42); g.fillStyle = "#5863fb"; g.fillRect(0, 0, 40, 470); g.fillStyle = "rgba(88,99,251,.5)"; g.fillRect(70, 0, 14, 470); g.restore();
+    g.globalAlpha = .07; g.drawImage(emb, W - 760, H - 900, 900, 900 * emb.height / emb.width); g.globalAlpha = 1;
+    const lw = 560; g.drawImage(logo, (W - lw) / 2, 250, lw, lw * logo.height / logo.width);
+    g.fillStyle = "#8f97ff"; g.font = `400 58px ${BEBAS}`; g.fillText(espaciado("ENTRENO COMPLETADO", 10), W / 2, 830); espaciado("", 0);
+    titulo(1060, 270);
+    numeros(1400, 210);
+    g.fillStyle = "#fff"; g.font = `600 40px ${BARLOW}`; g.fillText("@stier_fitness", W / 2, 1770);
+    g.fillStyle = "#7c7c88"; g.font = `500 30px ${BARLOW}`; g.fillText(espaciado(fecha, 4), W / 2, 1824); espaciado("", 0);
   }
-  // Pie
-  g.fillStyle = "#fff"; g.font = `600 40px ${BARLOW}`; g.fillText("@stier_fitness", W / 2, 1770);
-  const fd = parse(x.fecha); g.fillStyle = "#7c7c88"; g.font = `500 30px ${BARLOW}`;
-  g.fillText(espaciado(`${fd.getDate()} ${MESES[fd.getMonth()].slice(0, 3)} ${fd.getFullYear()}`.toUpperCase(), 4), W / 2, 1824); espaciado("", 0);
+  // Nombre de la persona en la esquina de arriba a la izquierda (con la franja azul de la marca)
+  const nom = String(x.nombre || "").trim().toUpperCase();
+  if (nom) {
+    g.textAlign = "left"; g.font = `400 46px ${BEBAS}`;
+    let n = nom; while (g.measureText(n).width > 560 && n.length > 3) n = n.slice(0, -1);
+    g.fillStyle = "#5863fb"; g.fillRect(64, 70, 8, 46);
+    g.fillStyle = "#fff"; g.fillText(espaciado(n, 3), 88, 112); espaciado("", 0);
+  }
   return cv;
 }
 async function mostrarResumen(x) {
-  const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado! 💪</h2><div class="res-img"><div class="spin"></div></div>
-    <p class="suave">Súbelo a tu historia y etiqueta a <b>@stier_fitness</b>.</p>
+  const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado! 💪</h2>
+    <div class="res-tipo"><button data-t="normal" class="on">Normal</button><button data-t="foto">📷 Con foto</button></div>
+    <div class="res-img"><div class="spin"></div></div>
+    <input type="file" accept="image/*" id="res-archivo" hidden>
+    <p class="suave" id="res-txt">Súbelo a tu historia y etiqueta a <b>@stier_fitness</b>.</p>
     <div class="fila-btn"><button class="btn" data-r="compartir" disabled>Compartir</button><button class="btn sec" data-r="guardar" disabled>Guardar imagen</button></div>
     <button class="btn-link ancho" data-cerrar>Listo</button></div>`);
   h.classList.add("hoja-resumen");
-  let blob = null;
-  try {
-    const cv = await tarjetaEntreno(x);
-    blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
-    if (!h.querySelector(".res-img")) return;
-    h.querySelector(".res-img").innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Resumen del entreno">`;
-    h.querySelectorAll("[data-r]").forEach(b => b.disabled = false);
-  } catch (e) { console.error(e); h.querySelector(".res-img").innerHTML = `<div class="suave">No se pudo crear la imagen.</div>`; }
-  const nombre = `stier-${x.fecha}.png`;
+  const img = h.querySelector(".res-img"), arch = h.querySelector("#res-archivo"), txt = h.querySelector("#res-txt");
+  const blobs = { normal: null, foto: null }; let tipo = "normal";
+  const botones = on => h.querySelectorAll("[data-r]").forEach(b => b.disabled = !on);
+  const ponerTipo = t => { tipo = t; h.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t)); };
+  const mostrar = t => {
+    ponerTipo(t); const b = blobs[t];
+    img.innerHTML = b ? `<img src="${URL.createObjectURL(b)}" alt="Resumen del entreno">${t === "foto" ? `<button class="btn-link" data-cambiar>Cambiar foto</button>` : ""}`
+      : `<button class="res-elegir" data-cambiar><b>📷</b>Tírate una foto del pump<small>o escoge una de tu galería</small></button>`;
+    txt.hidden = !b; botones(!!b);
+  };
+  const crear = async (t, foto) => {
+    img.innerHTML = `<div class="spin"></div>`; botones(false);
+    try { const cv = await tarjetaEntreno(x, foto); blobs[t] = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .92)); }
+    catch (e) { console.error(e); img.innerHTML = `<div class="suave">No se pudo crear la imagen.</div>`; return; }
+    if (h.querySelector(".res-img")) mostrar(t);
+  };
+  arch.onchange = async () => {
+    const f = arch.files[0]; arch.value = ""; if (!f) return;
+    let foto; try { foto = await cargarImg(URL.createObjectURL(f)); } catch { toast("No se pudo abrir esa foto."); return; }
+    await crear("foto", foto);
+  };
   h.onclick = async ev => {
-    const b = ev.target.closest("[data-r]"); if (!b || !blob) return;
-    const file = new File([blob], nombre, { type: "image/png" });
+    const t = ev.target.closest("[data-t]");
+    if (t) { if (t.dataset.t === "foto" && !blobs.foto) { ponerTipo("foto"); mostrar("foto"); arch.click(); } else mostrar(t.dataset.t); return; }
+    if (ev.target.closest("[data-cambiar]")) { arch.click(); return; }
+    const b = ev.target.closest("[data-r]"), blob = blobs[tipo]; if (!b || !blob) return;
+    const nombre = `stier-${x.fecha}${tipo === "foto" ? "-foto" : ""}.jpg`, file = new File([blob], nombre, { type: "image/jpeg" });
     if (b.dataset.r === "compartir" && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], text: "Entreno completado 💪 @stier_fitness" }); } catch {}
     } else {
@@ -1162,6 +1211,7 @@ async function mostrarResumen(x) {
       if (b.dataset.r === "compartir") toast("Imagen guardada. Súbela a tu historia 📲");
     }
   };
+  await crear("normal");
 }
 
 /* Contador de descanso entre series */
@@ -1266,9 +1316,9 @@ function abrirCheckin() {
     const btn = ev.target.querySelector(".btn:not(.sec)"); btn.disabled = true; btn.textContent = "Enviando…";
     const ok = await intentar(async () => {
       await api.guardarCheckin(st.me.uid, datos);
-      await api.enviar(st.me.uid, "cliente", { checkin: { peso: datos.peso, animo: datos.animo, nota: datos.nota }, ...(fotos.length ? { fotos } : {}) }, st.yo?.nombre || "");
+      if (conChat(st.yo)) await api.enviar(st.me.uid, "cliente", { checkin: { peso: datos.peso, animo: datos.animo, nota: datos.nota }, ...(fotos.length ? { fotos } : {}) }, st.yo?.nombre || "");
       await api.guardarCliente(st.me.uid, { peso: datos.peso, ultimoCheckin: datos.fecha });
-    }, "Check-in enviado ✅ Tu coach lo ve en el chat");
+    }, conChat(st.yo) ? "Check-in enviado ✅ Tu coach lo ve en el chat" : "Check-in enviado ✅");
     if (ok) cerrarHoja(); else { btn.disabled = false; btn.textContent = "Enviar"; }
   };
   pintarFotos();
@@ -1282,9 +1332,9 @@ function vPerfil() {
   const ckBtn = toca
     ? `<button class="ck-caja toca" data-acc="hacer-checkin"><em><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></em><span><b>${ult ? "¡Te toca tu check-in!" : "Haz tu primer check-in"}</b><small>Tu peso y cómo te sentiste · 1 minuto</small></span><i>›</i></button>`
     : `<button class="ck-caja" data-acc="checkins"><em><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#3ecf8e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></em><span><b>Check-in listo</b><small>Próximo en <strong data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</strong></small></span><i>›</i></button>`;
-  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: ckBtn })}
+  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: conCk(c) ? ckBtn : "" })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
-    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">Mis check-ins</button>` : ""}</div>
+    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">Stats</button>${conCk(c) && st.checkins.length ? `<button class="btn sec" data-acc="checkins">Mis check-ins</button>` : ""}</div>
     ${tarjetaDatos(c)}
     ${st.esCoach ? `<button class="btn ancho" data-acc="modo-coach" style="margin-bottom:10px">Volver a modo coach</button>` : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">${DEMO ? "Cambiar a coach (prueba)" : "Salir"}</button></div>`}
     <div class="firma"><img src="iconos/logo-completo.png" alt="STIER Fitness"><span>Coaching 1:1 · Versión ${VERSION}</span></div>`;
@@ -1356,6 +1406,11 @@ const ACC = {
     };
   },
   "quitar-inv": async b => { if (await confirmar(`¿Quitar la invitación de ${b.dataset.id}?`, "Quitar", true)) intentar(() => api.quitarInvitacion(b.dataset.id)); },
+  "servicio": b => {
+    const c = st.clientes.find(x => x.id === b.dataset.id); if (!c) return;
+    const campo = b.dataset.campo, nuevo = c[campo] !== true, nom = campo === "conChat" ? "Chat" : "Check-ins";
+    intentar(() => api.guardarCliente(c.id, { [campo]: nuevo }), `${nom} ${nuevo ? "activado ✅" : "desactivado"}`);
+  },
   "aprobar": b => intentar(() => api.guardarCliente(b.dataset.id, { estado: "activo" }), "Cliente activo ✅"),
   "rechazar": async b => { if (await confirmar("¿Rechazar esta solicitud?", "Rechazar", true)) intentar(() => api.guardarCliente(b.dataset.id, { estado: "rechazado" })); },
   "pausar": async b => { if (await confirmar("¿Pausar a este cliente? No podrá registrar entrenos ni escribir.", "Pausar")) intentar(() => api.guardarCliente(b.dataset.id, { estado: "pausado" }), "Cliente en pausa"); },
