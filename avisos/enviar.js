@@ -52,7 +52,6 @@ async function main() {
     const chats = await db.collection("chats").where("actualizado", ">", desde).get();
     for (const ch of chats.docs) {
       const uid = ch.id;
-      if (uid === coachUid) continue;   // el chat del coach consigo mismo (modo cliente) no avisa
       const nuevos = (await db.collection(`chats/${uid}/mensajes`).where("creado", ">", desde).orderBy("creado").get()).docs.map(d => ({ id: d.id, ...d.data() }));
       const nombre = clientes.get(uid)?.nombre || ch.data().nombre || "";
       for (const de of ["cliente", "coach"]) {
@@ -92,7 +91,7 @@ async function main() {
   const pr = new Date(ahora.getTime() - 4 * HORA), hoyPR = pr.toISOString().slice(0, 10);
   if (pr.getUTCHours() >= 9 && pr.getUTCHours() < 21) {
     for (const [uid, c] of clientes) {
-      if (uid === coachUid || c.estado !== "activo" || !/^\d{4}-\d{2}-\d{2}$/.test(c.ultimoCheckin || "")) continue;
+      if (c.estado !== "activo" || !/^\d{4}-\d{2}-\d{2}$/.test(c.ultimoCheckin || "")) continue;
       const toca = new Date(Date.parse(c.ultimoCheckin + "T00:00:00Z") + 6 * 24 * HORA).toISOString().slice(0, 10);
       if (hoyPR < toca) continue;
       avisos.push({ clave: `recordatorio__${uid}__${c.ultimoCheckin}`, para: uid, tag: "checkin", url: URL_APP,
