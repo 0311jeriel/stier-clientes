@@ -405,3 +405,10 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .fab-ck:active { transform: scale(.95); }
 @keyframes fab-in { from { opacity: 0; transform: translateY(16px) scale(.9); } }
 @keyframes fab-pulso { 0%, 100% { box-shadow: 0 10px 28px rgba(88,99,251,.5); } 50% { box-shadow: 0 10px 28px rgba(88,99,251,.5), 0 0 0 8px rgba(88,99,251,.18); } }
+
+/* Campana de notificaciones (arriba a la izquierda) */
+.top-campana { display: none; }
+.top.centrada .top-campana { display: grid; place-items: center; position: absolute; left: 10px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #9a9aa6; }
+.top-campana:active { background: var(--card2); }
+.top-campana.on { color: #d9dbe6; }
+.top-campana.falta::after { content: ""; position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 2px #000; }

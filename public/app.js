@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 16;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 17;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -681,6 +681,7 @@ function render(navego = false) {
   if (nv !== "chat") window.scrollTo(0, navego ? 0 : scroll);
   $("descanso").hidden = !descanso || nv !== "entreno";
   actualizarFab(nv);
+  pintarCampana();
   ultimaVistaClave = clave;
 }
 
@@ -956,7 +957,6 @@ function vPerfilCoach() {
     <div class="stats"><div class="stat"><b>${act}</b><small>Clientes activos</small></div><div class="stat"><b>${semana}</b><small>Entrenaron esta semana</small></div><div class="stat"><b>${sinLeer}</b><small>Mensajes sin leer</small></div></div></div>
     ${pend ? `<button class="item" data-acc="ir-clientes" style="margin-bottom:12px"><span class="av">🔔</span><div class="txt"><b>${pend} pidiendo acceso</b><small>Toca para aprobar</small></div></button>` : ""}
     <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-coach">✏️ Editar mi perfil</button></div>
-    ${tarjetaAvisos()}
     <div class="card"><h3>🏋️ Mi entreno</h3><div class="suave" style="font-size:13.5px;margin-bottom:12px">Entra en modo cliente para hacer tu propia rutina, registrar tus pesos y ver la app tal como la ven tus clientes.</div>
       <div class="fila-btn"><button class="btn sec" data-acc="mi-rutina">📋 ${st.miPerfil?.plan ? "Editar mi rutina" : "Crear mi rutina"}</button><button class="btn" data-acc="modo-cliente">Modo cliente</button></div></div>
     ${DEMO ? "" : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">Salir</button></div>`}
@@ -1267,7 +1267,6 @@ function vPerfil() {
     <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
     ${tarjetaSemana(c, st.sesiones)}
     ${tarjetaDatos(c)}
-    ${tarjetaAvisos()}
     <div class="card"><h3>Tu coach</h3><div class="coach-card">${avatarCoach(p)}<div class="txt"><b>${esc(p.nombre || "Coach")}</b><small>${esc(p.bio || "STIER Fitness")}</small></div></div>
       <button class="btn ancho" style="margin-top:12px" data-acc="ir-chat">💬 Escribirle</button></div>
     ${st.esCoach ? `<button class="btn ancho" data-acc="modo-coach" style="margin-bottom:10px">Volver a modo coach</button>` : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">${DEMO ? "Cambiar a coach (prueba)" : "Salir"}</button></div>`}
@@ -1470,7 +1469,23 @@ const instalada = () => matchMedia("(display-mode: standalone)").matches || navi
 const llaveU8 = b64 => { const x = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(x, c => c.charCodeAt(0)); };
 const hashTxt = t => { let h = 5381; for (const c of t) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 async function miSuscripcion() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
-function tarjetaAvisos() {
+/* Campana arriba a la izquierda: abre todo lo de notificaciones */
+async function pintarCampana() {
+  const c = $("top-campana"); if (!c) return;
+  const on = !DEMO && soportaAvisos() && Notification.permission === "granted" && !!(await miSuscripcion());
+  c.classList.toggle("on", on);
+  c.classList.toggle("falta", !on && !DEMO && soportaAvisos() && Notification.permission !== "denied");
+}
+function abrirAvisos() {
+  const h = abrirHoja(`<h2>🔔 Notificaciones</h2>${tarjetaAvisos(true)}<button class="btn-link ancho" data-cerrar style="margin-top:8px">Cerrar</button>`);
+  h.onclick = ev => { const b = ev.target.closest("#av-btn"); if (b) alternarAvisos(b).then(pintarCampana); };
+  pintarAvisos();
+}
+function tarjetaAvisos(suelto) {
+  if (suelto) return `<div class="suave" id="av-msg" style="font-size:14px;margin:-4px 0 14px">${st.coach
+    ? "Te avisamos cuando un cliente te escribe, hace su check-in o pide acceso."
+    : "Te avisamos cuando tu coach te escribe o te cambia la rutina, y cuando te toca el check-in."}</div>
+    <button class="btn ancho" id="av-btn">…</button>`;
   return `<div class="card"><h3>🔔 Notificaciones</h3><div class="suave" id="av-msg" style="font-size:13.5px;margin-bottom:10px">${st.coach
     ? "Te avisamos cuando un cliente te escribe, hace su check-in o pide acceso."
     : "Te avisamos cuando tu coach te escribe o te cambia la rutina, y te recordamos el check-in."}</div>
@@ -1519,4 +1534,5 @@ async function alternarAvisos(b) {
 }
 
 $("fab-ck").onclick = () => abrirCheckin();
+$("top-campana").onclick = () => abrirAvisos();
 iniciar();
