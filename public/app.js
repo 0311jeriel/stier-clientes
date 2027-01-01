@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 18;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 19;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -688,7 +688,7 @@ function render(navego = false) {
 }
 
 /* ---------- Tarjeta de perfil dinámico (cliente) ---------- */
-function tarjetaPerfil(c, sesiones, { editable = false } = {}) {
+function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false } = {}) {
   const [c1, c2] = OBJETIVOS[c.objetivo] || ["#3b3bb0", "#7272f2"];
   const e = estadisticas(sesiones, c.diasSemana);
   const desde = aFecha(c.creado);
@@ -702,11 +702,11 @@ function tarjetaPerfil(c, sesiones, { editable = false } = {}) {
       ${c.objetivo ? `<div class="chips"><span class="chip on">🎯 ${esc(c.objetivo)}</span>${c.plan ? `<span class="chip">📋 ${esc(c.plan)}</span>` : ""}</div>` : ""}
       ${c.bio ? `<p class="bio">${conEnlaces(c.bio)}</p>` : ""}
     </div>
-    <div class="stats">
+    ${sinStats ? "" : `<div class="stats">
       <div class="stat"><b>${e.semana}/${e.meta}</b><small>Esta semana</small></div>
       <div class="stat"><b>${e.racha}</b><small>${e.racha ? "🔥 " : ""}Semanas seguidas</small></div>
       <div class="stat"><b>${e.total}</b><small>Entrenos</small></div>
-    </div>
+    </div>`}
   </div>`;
 }
 function tarjetaSemana(c, sesiones) {
@@ -717,6 +717,24 @@ function tarjetaSemana(c, sesiones) {
     <div class="txt"><b>${e.semana} de ${e.meta} entrenos esta semana</b>
       <small>${falta ? `Te ${falta === 1 ? "falta 1" : "faltan " + falta} para tu meta` : "¡Meta de la semana cumplida! 💪"}</small></div>
   </div></div>`;
+}
+/* Stats del cliente (se abren desde el botón 📊 Stats del perfil) */
+function abrirStats() {
+  const c = st.yo, e = estadisticas(st.sesiones, c.diasSemana);
+  const min = st.sesiones.reduce((n, x) => n + (+x.duracion || 0), 0);
+  const series = st.sesiones.reduce((n, x) => n + (x.series || []).reduce((m, y) => m + (y.s || []).length, 0), 0);
+  const horas = min >= 60 ? Math.round(min / 6) / 10 + " h" : min + " min";
+  const h = abrirHoja(`<h2>📊 Stats</h2>
+    ${tarjetaSemana(c, st.sesiones)}
+    <div class="stats" style="padding:0;grid-template-columns:repeat(2,1fr)">
+      <div class="stat"><b>${e.racha}</b><small>${e.racha ? "🔥 " : ""}Semanas seguidas</small></div>
+      <div class="stat"><b>${e.total}</b><small>Entrenos en total</small></div>
+      <div class="stat"><b>${series}</b><small>Series en total</small></div>
+      <div class="stat"><b>${horas}</b><small>Entrenando</small></div>
+    </div>
+    <button class="btn-link ancho" data-hist style="margin-top:12px">Ver mis entrenos anteriores ›</button>
+    <button class="btn sec ancho" data-cerrar style="margin-top:6px">Cerrar</button>`);
+  h.onclick = ev => { if (!ev.target.closest("[data-hist]")) return; h.onclick = null; cerrarHoja(); ir({ v: "historial" }); };
 }
 function tarjetaDatos(c) {
   const d = [["Edad", c.edad ? c.edad + " años" : ""], ["Sexo", c.sexo], ["Peso", c.peso ? c.peso + " lb" : ""], ["Peso meta", c.pesoMeta ? c.pesoMeta + " lb" : ""],
@@ -1263,10 +1281,9 @@ function vPerfil() {
   const c = st.yo, p = st.perfilCoach || {};
   cabecera("");
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
-  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true })}
+  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
-    ${st.checkins.length ? `<button class="btn sec ancho" data-acc="checkins" style="margin-bottom:12px">📋 Mis check-ins</button>` : ""}
-    ${tarjetaSemana(c, st.sesiones)}
+    <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">📊 Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
     ${tarjetaDatos(c)}
     <div class="card"><h3>Tu coach</h3><div class="coach-card">${avatarCoach(p)}<div class="txt"><b>${esc(p.nombre || "Coach")}</b><small>${esc(p.bio || "STIER Fitness")}</small></div></div>
       <button class="btn ancho" style="margin-top:12px" data-acc="ir-chat">💬 Escribirle</button></div>
@@ -1388,6 +1405,7 @@ const ACC = {
     };
   },
   "avisos": b => alternarAvisos(b),
+  "stats": () => abrirStats(),
   "modo-cliente": () => cambiarModo(true),
   "modo-coach": () => cambiarModo(false),
   "mi-rutina": async () => {
