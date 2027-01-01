@@ -2,7 +2,7 @@
 // Lee Firebase y manda notificaciones push a los teléfonos:
 //   Al coach:    mensajes y check-ins nuevos de clientes · clientes nuevos pidiendo acceso
 //   Al cliente:  mensajes nuevos del coach · rutina nueva o cambiada · cuando lo aprueban
-//                · los domingos desde las 6:00 pm, recordatorio del check-in si no lo ha hecho
+//                · recordatorio cuando se cumplen 7 días desde su último check-in
 // Secretos (en GitHub, nunca en el código): FIREBASE_SA, VAPID_PRIVADA.
 import admin from "firebase-admin";
 import webpush from "web-push";
@@ -24,10 +24,6 @@ const db = admin.firestore();
 const TS = admin.firestore.Timestamp;
 if (!PRUEBA) webpush.setVapidDetails(URL_APP, VAPID_PUBLICA, limpio(process.env.VAPID_PRIVADA));
 
-const lunesPR = ahora => {   // lunes de esta semana (hora de Puerto Rico) como "AAAA-MM-DD"
-  const pr = new Date(ahora.getTime() - 4 * HORA), d = (pr.getUTCDay() + 6) % 7;
-  return new Date(pr.getTime() - d * 24 * HORA).toISOString().slice(0, 10);
-};
 const resumen = m => m.checkin ? `📋 Check-in: ${m.checkin.peso} lb ${ANIMO[m.checkin.animo] || ""}`.trim()
   : [m.foto || m.fotos?.length ? "📷 Foto" : "", String(m.texto || "")].filter(Boolean).join(" · ").slice(0, 160);
 const primerNombre = n => String(n || "").trim().split(/\s+/)[0] || "Tu cliente";
@@ -92,14 +88,15 @@ async function main() {
     }
   }
 
-  // Domingo desde las 6:00 pm (PR): recordatorio de check-in a los activos que no lo han hecho esta semana
-  const pr = new Date(ahora.getTime() - 4 * HORA);
-  if (pr.getUTCDay() === 0 && pr.getUTCHours() >= 18) {
-    const lun = lunesPR(ahora);
+  // Check-in cada 7 días: cuando se cumple la semana desde el último (de 9 am a 9 pm hora de PR), un aviso por ciclo
+  const pr = new Date(ahora.getTime() - 4 * HORA), hoyPR = pr.toISOString().slice(0, 10);
+  if (pr.getUTCHours() >= 9 && pr.getUTCHours() < 21) {
     for (const [uid, c] of clientes) {
-      if (uid === coachUid || c.estado !== "activo" || (c.ultimoCheckin || "") >= lun) continue;
-      avisos.push({ clave: `recordatorio__${uid}__${lun}`, para: uid, tag: "checkin", url: URL_APP,
-        title: "📋 ¿Cómo te fue esta semana?", body: "Haz tu check-in semanal: tu peso y cómo te sentiste. Toma 1 minuto." });
+      if (uid === coachUid || c.estado !== "activo" || !/^\d{4}-\d{2}-\d{2}$/.test(c.ultimoCheckin || "")) continue;
+      const toca = new Date(Date.parse(c.ultimoCheckin + "T00:00:00Z") + 7 * 24 * HORA).toISOString().slice(0, 10);
+      if (hoyPR < toca) continue;
+      avisos.push({ clave: `recordatorio__${uid}__${c.ultimoCheckin}`, para: uid, tag: "checkin", url: URL_APP,
+        title: "⏰ ¡Te toca tu check-in!", body: "Ya pasó una semana. Dile a tu coach tu peso y cómo te sentiste: toma 1 minuto." });
     }
   }
 

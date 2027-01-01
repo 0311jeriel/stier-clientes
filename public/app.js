@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 11;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 12;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -756,7 +756,7 @@ function filaCliente(c) {
   const act = c.ultimaActividad ? "Entrenó " + haceCuanto(c.ultimaActividad) : "Aún no registra entrenos";
   return `<button class="item" data-acc="abrir-cliente" data-id="${esc(c.id)}">${avatar(c)}
     <div class="txt"><b>${esc(c.nombre)}</b><small>${esc([c.objetivo, c.plan ? "📋 " + c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
-    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : c.ultimoCheckin >= key(lunes()) ? `<span class="etq ok">✓ Check-in</span>` : ""}</div></button>`;
+    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">⏰ Check-in</span>` : ""}</div></button>`;
 }
 function pintarListaClientes() {
   const q = st.filtro.trim().toLowerCase();
@@ -1169,21 +1169,38 @@ function vHistorial() {
 
 /* ---------- CLIENTE: Perfil ---------- */
 /* ---------- Check-ins semanales ---------- */
+/* Check-in cada 7 días: el temporizador cuenta desde el último */
+const SEM_MS = 7 * 24 * 3600 * 1000;
+const proxCheckin = f => { const d = parse(f); d.setDate(d.getDate() + 7); return d; };
+const tocaCheckin = f => !f || Date.now() >= proxCheckin(f).getTime();
+const fmtCuenta = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${pad(mm)}m` : `${mm}m`; };
+setInterval(() => document.querySelectorAll("[data-cuenta]").forEach(el => {
+  const fin = +el.dataset.cuenta, falta = fin - Date.now();
+  if (falta <= 0) { el.removeAttribute("data-cuenta"); if (nombreVista?.() !== "chat") render(); return; }
+  el.textContent = fmtCuenta(falta); const bar = el.closest(".ck-timer")?.querySelector("i"); if (bar) bar.style.width = (100 - falta / SEM_MS * 100).toFixed(1) + "%";
+}), 30000);
+function timerCheckin(f, propio) {
+  const fin = proxCheckin(f).getTime(), falta = fin - Date.now();
+  return `<div class="ck-timer"><div><span>${propio ? "Próximo check-in en" : "Le toca el próximo en"}</span><b data-cuenta="${fin}">${fmtCuenta(falta)}</b></div>
+    <div class="barra"><i style="width:${(100 - falta / SEM_MS * 100).toFixed(1)}%"></i></div>
+    <small>${DIAS[new Date(fin).getDay()]} ${new Date(fin).getDate()} de ${MESES[new Date(fin).getMonth()]}</small></div>`;
+}
 function tarjetaCheckin(lista, propio, uid) {
-  const u = lista[0], hecho = u && u.fecha >= key(lunes());
+  const u = lista[0], hecho = u && !tocaCheckin(u.fecha);
   const dif = u && lista[1] ? num(u.peso) - num(lista[1].peso) : null;
   const ver = lista.length ? `<button class="btn-link" data-acc="checkins" ${uid ? `data-id="${esc(uid)}"` : ""} style="padding:0">Ver todos (${lista.length}) ›</button>` : "";
   return `<div class="card ck-card"><h3>📋 Check-in semanal<span class="der">${ver}</span></h3>
-    ${u ? `<div class="ck-ult"><div><small>${hecho ? "Esta semana" : "Último · " + diaHumano(u.fecha).toLowerCase()}</small><b>${esc(u.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo" title="${animo(u.animo)[2]}">${animo(u.animo)[1]}</span></div>`
+    ${u ? `<div class="ck-ult"><div><small>Último · ${diaHumano(u.fecha).toLowerCase()}</small><b>${esc(u.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo" title="${animo(u.animo)[2]}">${animo(u.animo)[1]}</span></div>`
       : `<div class="suave" style="font-size:13.5px">${propio ? "Cada semana dile a tu coach cómo vas: tu peso, cómo te sientes y fotos si quieres." : "Todavía no ha hecho ningún check-in."}</div>`}
-    ${propio ? (hecho ? `<div class="ck-ok">✅ Ya hiciste el check-in de esta semana</div>` : `<button class="btn ancho" data-acc="hacer-checkin" style="margin-top:12px">Hacer check-in</button>`) : ""}
+    ${hecho ? timerCheckin(u.fecha, propio) : propio ? `<button class="btn ancho" data-acc="hacer-checkin" style="margin-top:12px">${u ? "⏰ ¡Te toca tu check-in!" : "Hacer mi primer check-in"}</button>` : u ? `<div class="ck-toca">⏰ Ya le toca su check-in</div>` : ""}
   </div>`;
 }
 function vCheckins(v) {
   const uid = st.coach ? v.uid : st.me.uid, lista = st.coach ? st.ver.checkins : st.checkins;
   const c = st.coach ? st.clientes.find(x => x.id === uid) : st.yo;
   cabecera("Check-ins", (c?.nombre || "") + " · " + lista.length + " en total", st.coach ? avatar(c, "p") : "");
-  $("vista").innerHTML = (!st.coach && !(lista[0]?.fecha >= key(lunes())) ? `<button class="btn ancho" data-acc="hacer-checkin" style="margin-bottom:12px">Hacer check-in de esta semana</button>` : "")
+  $("vista").innerHTML = (!st.coach && tocaCheckin(lista[0]?.fecha) ? `<button class="btn ancho" data-acc="hacer-checkin" style="margin-bottom:12px">Hacer check-in</button>` : !st.coach ? `<div class="card">${timerCheckin(lista[0].fecha, true)}</div>` : "")
     + (lista.length ? lista.map((k, i) => { const dif = lista[i + 1] ? num(k.peso) - num(lista[i + 1].peso) : null; const fotos = (k.fotos || []).map(fotoOK).filter(Boolean);
       return `<div class="card ck-item"><div class="ck-ult"><div><small>${diaHumano(k.fecha)}</small><b>${esc(k.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo">${animo(k.animo)[1]}</span></div>
         ${k.nota ? `<p class="ck-nota">${esc(k.nota)}</p>` : ""}
@@ -1194,7 +1211,7 @@ function vCheckins(v) {
 function abrirCheckin() {
   const ult = st.checkins[0];
   let fotos = [];
-  const h = abrirHoja(`<h2>Check-in semanal</h2><p class="suave" style="margin-top:-6px">Le llega a tu coach por el chat.</p>
+  const h = abrirHoja(`<h2>Check-in</h2><p class="suave" style="margin-top:-6px">Le llega a tu coach por el chat.</p>
     <form class="frm" id="ck-frm" style="max-width:none">
       <label>Peso de hoy (lb)<input name="peso" type="number" inputmode="decimal" step="0.1" min="60" max="600" required value="${esc(ult?.peso ?? st.yo?.peso ?? "")}"></label>
       <div class="campo"><span class="lbl">¿Cómo te sentiste esta semana?</span><div class="animos">${ANIMOS.map(([n, e, t]) => `<button type="button" data-animo="${n}" class="${n === 4 ? "on" : ""}"><i>${e}</i><small>${t}</small></button>`).join("")}</div></div>
