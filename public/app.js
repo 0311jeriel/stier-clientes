@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 13;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 14;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1190,10 +1190,13 @@ function tarjetaCheckin(lista, propio, uid) {
   const u = lista[0], hecho = u && !tocaCheckin(u.fecha);
   const dif = u && lista[1] ? num(u.peso) - num(lista[1].peso) : null;
   const ver = lista.length ? `<button class="btn-link" data-acc="checkins" ${uid ? `data-id="${esc(uid)}"` : ""} style="padding:0">Ver todos (${lista.length}) ›</button>` : "";
-  return `<div class="card ck-card"><h3>📋 Check-in semanal<span class="der">${ver}</span></h3>
+  const fin = hecho ? proxCheckin(u.fecha).getTime() : 0;
+  const esquina = hecho ? `<span class="ck-pill" title="Próximo check-in: ${DIAS[new Date(fin).getDay()]} ${new Date(fin).getDate()} de ${MESES[new Date(fin).getMonth()]}">⏱ <b data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</b></span>` : "";
+  return `<div class="card ck-card"><h3>📋 Check-in${esquina}</h3>
     ${u ? `<div class="ck-ult"><div><small>Último · ${diaHumano(u.fecha).toLowerCase()}</small><b>${esc(u.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo" title="${animo(u.animo)[2]}">${animo(u.animo)[1]}</span></div>`
       : `<div class="suave" style="font-size:13.5px">${propio ? "Cada semana dile a tu coach cómo vas: tu peso, cómo te sientes y fotos si quieres." : "Todavía no ha hecho ningún check-in."}</div>`}
-    ${hecho ? timerCheckin(u.fecha, propio) : propio ? `<button class="btn ancho" data-acc="hacer-checkin" style="margin-top:12px">${u ? "⏰ ¡Te toca tu check-in!" : "Hacer mi primer check-in"}</button>` : u ? `<div class="ck-toca">⏰ Ya le toca su check-in</div>` : ""}
+    ${ver ? `<div style="margin-top:8px">${ver}</div>` : ""}
+    ${hecho ? "" : propio ? `<button class="btn ancho" data-acc="hacer-checkin" style="margin-top:12px">${u ? "⏰ ¡Te toca tu check-in!" : "Hacer mi primer check-in"}</button>` : u ? `<div class="ck-toca">⏰ Ya le toca su check-in</div>` : ""}
   </div>`;
 }
 function vCheckins(v) {

@@ -388,3 +388,8 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .ck-timer .barra { margin: 8px 0 6px; }
 .ck-timer small { font-size: 12px; color: var(--suave, #9a9aa6); }
 .ck-toca { margin-top: 12px; font-size: 14px; font-weight: 600; color: #f5b84b; }
+
+.ck-card h3 { display: flex; align-items: center; }
+.ck-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  background: var(--card2); border: 1px solid var(--linea); font-family: Barlow, sans-serif; font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: #9a9aa6; }
+.ck-pill b { font: inherit; color: #d9dbe6; font-variant-numeric: tabular-nums; }
