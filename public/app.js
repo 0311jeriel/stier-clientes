@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 19;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 20;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -688,7 +688,7 @@ function render(navego = false) {
 }
 
 /* ---------- Tarjeta de perfil dinámico (cliente) ---------- */
-function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false } = {}) {
+function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false, extra = "" } = {}) {
   const [c1, c2] = OBJETIVOS[c.objetivo] || ["#3b3bb0", "#7272f2"];
   const e = estadisticas(sesiones, c.diasSemana);
   const desde = aFecha(c.creado);
@@ -701,6 +701,7 @@ function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false } = {})
       <div class="linea2">${esc(linea)}</div>
       ${c.objetivo ? `<div class="chips"><span class="chip on">🎯 ${esc(c.objetivo)}</span>${c.plan ? `<span class="chip">📋 ${esc(c.plan)}</span>` : ""}</div>` : ""}
       ${c.bio ? `<p class="bio">${conEnlaces(c.bio)}</p>` : ""}
+      ${extra}
     </div>
     ${sinStats ? "" : `<div class="stats">
       <div class="stat"><b>${e.semana}/${e.meta}</b><small>Esta semana</small></div>
@@ -1281,12 +1282,12 @@ function vPerfil() {
   const c = st.yo, p = st.perfilCoach || {};
   cabecera("");
   const dd = st.plan?.dias || [], ds = diaSugerido(), hoyD = dd[ds];
-  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true })}
+  const sinLeer = st.chat?.sinLeerCliente || 0;
+  const chatBtn = `<button class="chat-coach" data-acc="ir-chat">${avatarCoach(p, "p")}<span><b>Chat con ${esc((p.nombre || "tu coach").split(" ")[0])}</b><small>Tu coach · STIER Fitness</small></span>${sinLeer ? `<i class="badge">${sinLeer}</i>` : "<em>💬</em>"}</button>`;
+  $("vista").innerHTML = `${tarjetaPerfil(c, st.sesiones, { editable: true, sinStats: true, extra: chatBtn })}
     ${hoyD ? `<button class="item hoy-toca" data-acc="ir-rutina"><div class="txt"><small class="eti">Hoy toca · ${hoyD.semana?.length ? esc(diasDe(hoyD)) : "Día " + (ds + 1)}</small><b>${esc(hoyD.titulo)}</b><small>${(hoyD.ejercicios || []).length} ejercicios</small></div><span class="ir">Empezar ›</span></button>` : `<div class="card"><b>Tu rutina está en camino</b><div class="suave" style="font-size:13px">Tu coach la está preparando.</div></div>`}
     <div class="fila-btn" style="margin-bottom:12px"><button class="btn sec" data-acc="stats">📊 Stats</button>${st.checkins.length ? `<button class="btn sec" data-acc="checkins">📋 Mis check-ins</button>` : ""}</div>
     ${tarjetaDatos(c)}
-    <div class="card"><h3>Tu coach</h3><div class="coach-card">${avatarCoach(p)}<div class="txt"><b>${esc(p.nombre || "Coach")}</b><small>${esc(p.bio || "STIER Fitness")}</small></div></div>
-      <button class="btn ancho" style="margin-top:12px" data-acc="ir-chat">💬 Escribirle</button></div>
     ${st.esCoach ? `<button class="btn ancho" data-acc="modo-coach" style="margin-bottom:10px">Volver a modo coach</button>` : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">${DEMO ? "Cambiar a coach (prueba)" : "Salir"}</button></div>`}
     <div class="firma"><img src="iconos/logo-completo.png" alt="STIER Fitness"><span>Coaching 1:1 · Versión ${VERSION}</span></div>`;
 }
