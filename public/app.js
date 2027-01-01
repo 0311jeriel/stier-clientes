@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 23;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 24;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -130,7 +130,8 @@ async function crearFirebase() {
     onAuth: cb => FA.onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: (u.email || "").toLowerCase() } : null)),
     entrar: (e, p) => FA.signInWithEmailAndPassword(auth, e, p),
     registrar: (e, p) => FA.createUserWithEmailAndPassword(auth, e, p),
-    olvide: e => FA.sendPasswordResetEmail(auth, e),
+    // El enlace del correo pasa por Firebase y después abre la página de STIER (cuenta.html) para poner la contraseña nueva
+    olvide: e => FA.sendPasswordResetEmail(auth, e, { url: location.origin + "/cuenta.html", handleCodeInApp: true }),
     salir: () => FA.signOut(auth),
     onCoach: cb => snapDoc(d("config", "coach"), cb),
     guardarCoach: data => FS.setDoc(d("config", "coach"), data, { merge: true }),
