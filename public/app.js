@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 24;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 25;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -327,7 +327,11 @@ const msgError = e => ({
 
 /* ---------- Pantallas ---------- */
 function mostrar(id) { for (const s of ["cargando", "login", "onboard", "app"]) $(s).hidden = s !== id; }
-function toast(t, ms = 2600) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms); }
+function toast(t, ms = 2600, accion = null) {
+  const el = $("toast"); el.textContent = t; el.hidden = false; el.classList.toggle("con-accion", !!accion);
+  if (accion) { const b = document.createElement("button"); b.textContent = accion.txt; b.onclick = () => { el.hidden = true; clearTimeout(toast.t); accion.fn(); }; el.appendChild(b); }
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms);
+}
 
 function abrirHoja(html) {
   $("hoja").onclick = null; $("hoja").innerHTML = html; $("hoja").hidden = false; $("hoja-fondo").hidden = false;
@@ -1016,8 +1020,8 @@ function vEntreno() {
   $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}
     <div class="dias">${dias.map((d, k) => `<button class="dia ${k === i ? "on" : ""}" data-acc="dia" data-d="${k}"><small>${d.semana?.length ? esc(diasDe(d)).toUpperCase() : "DÍA " + (k + 1)}${k === diaSugerido() ? " · HOY" : ""}</small><b>${esc(d.titulo)}</b></button>`).join("")}</div>
     ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b>✅ Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
-    ${b.inicio ? `<div class="crono"><div><small>⏱ ENTRENANDO · ${esc(dia.titulo)}</small><b id="crono-t">${fmtDur(Date.now() - b.inicio)}</b></div>
-        <button data-acc="descanso-manual">Descanso</button><button data-acc="cancelar-entreno" class="x" aria-label="Cancelar entreno">✕</button></div>`
+    ${b.inicio ? `<div class="crono"><div><small>⏱ ${esc(dia.titulo)}</small><b id="crono-t">${fmtDur(Date.now() - b.inicio)}</b></div>
+        <button data-acc="descanso-manual">Descanso</button><button data-acc="terminar" class="fin">Terminar</button><button data-acc="cancelar-entreno" class="x" aria-label="Borrar entreno"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>`
       : `<button class="btn ancho empezar" data-acc="empezar">▶ Empezar entreno</button>`}
     <div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Progreso de hoy</b><span class="suave" id="prog-txt">${listas}/${total} series</span></div>
       <div class="barra"><i id="prog" style="width:${total ? Math.round(listas / total * 100) : 0}%"></i></div></div>
@@ -1035,7 +1039,6 @@ function vEntreno() {
             <button class="ck" data-acc="serie" aria-label="Serie hecha">✓</button></div>`; }).join("")}
       </div>`; }).join("")}
     <div class="card"><label class="lbl">¿Cómo te sentiste? (tu coach lo ve)</label><textarea id="nota-ses" maxlength="500" placeholder="Ej: el jalón se sintió liviano, la rodilla bien…">${esc(b.nota || "")}</textarea></div>
-    <button class="btn ok ancho" data-acc="terminar" ${listas ? "" : "disabled"}>Terminar entreno 💪</button>
     <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>`;
   const nota = $("nota-ses"); nota.oninput = () => { const bb = leerBorr(i) || b; bb.nota = nota.value; guardarBorr(i, bb); };
 }
@@ -1070,13 +1073,12 @@ function marcarSerie(btn) {
   const total = st.plan.dias[i].ejercicios.reduce((n, z) => n + (+z.s || 0), 0);
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(z => z?.ok).length, 0);
   $("prog").style.width = Math.round(listas / total * 100) + "%"; $("prog-txt").textContent = `${listas}/${total} series`;
-  document.querySelector('[data-acc="terminar"]').disabled = !listas;
-  if (listas === total) toast("¡Todas las series listas! Toca “Terminar entreno” 🔥");
+  if (listas === total) toast("¡Todas las series listas! Toca “Terminar” arriba 🔥");
 }
 async function terminarEntreno() {
   const i = st.diaSel, dia = st.plan.dias[i], b = leerBorr(i); if (!b) return;
   const series = dia.ejercicios.map((e, j) => ({ n: e.n, s: (b.ej[j] || []).filter(x => x?.ok).map(x => ({ p: num(x.p), r: num(x.r), ok: true })) })).filter(e => e.s.length);
-  if (!series.length) return;
+  if (!series.length) { toast("Marca al menos una serie ✓ para terminar"); return; }
   const durMs = b.inicio ? Date.now() - b.inicio : 0;
   const datos = { fecha: hoy(), dia: i, titulo: dia.titulo, series, nota: ($("nota-ses")?.value || "").trim().slice(0, 500), duracion: Math.max(1, Math.round(durMs / 60000)) };
   const ok = await intentar(async () => {
@@ -1421,9 +1423,10 @@ const ACC = {
       <button class="btn sec ancho" data-cerrar style="margin-top:12px">Cancelar</button>`);
     h.onclick = ev => { const b = ev.target.closest("[data-sg]"); if (!b) return; h.onclick = null; cerrarHoja(); empezarDescanso(+b.dataset.sg, "Descanso"); };
   },
-  "cancelar-entreno": async () => {
-    if (!await confirmar("¿Cancelar este entreno? Se borra lo que llevas apuntado.", "Cancelar entreno", true)) return;
-    localStorage.removeItem(claveBorr(st.diaSel)); pararDescanso(); render();
+  "cancelar-entreno": () => {
+    const dia = st.diaSel, copia = localStorage.getItem(claveBorr(dia));
+    localStorage.removeItem(claveBorr(dia)); pararDescanso(); render();
+    toast("Entreno borrado", 6000, { txt: "Deshacer", fn: () => { if (copia) localStorage.setItem(claveBorr(dia), copia); st.diaSel = dia; render(); } });
   },
   "ir-clientes": () => irTab("clientes"),
   "historial": () => ir({ v: "historial" }),

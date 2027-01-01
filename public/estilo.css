@@ -495,3 +495,10 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .tabs { border-top: 1px solid var(--linea); }
 .top { border-bottom: 1px solid var(--linea); }
 .resumen h2 { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0; }
+
+/* Barra del entreno: Terminar ahí mismo y borrar con deshacer */
+.crono button.fin { background: var(--ok); color: #07130d; }
+.crono button.x { display: grid; place-items: center; padding: 9px 11px; background: rgba(255,255,255,.06); color: var(--suave); }
+.toast.con-accion { display: flex; align-items: center; gap: 14px; text-align: left; padding: 8px 8px 8px 16px; }
+.toast button { border: 0; background: var(--acento); color: #fff; font: inherit; font-weight: 700; border-radius: 10px; padding: 8px 12px; }
+.toast.con-accion { white-space: nowrap; }
