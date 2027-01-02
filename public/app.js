@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 26;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 27;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -155,6 +155,10 @@ async function crearFirebase() {
     guardarSuscripcion: (id, x) => FS.setDoc(d("suscripciones", id), { ...x, creada: ahora() }),
     borrarSuscripcion: id => FS.deleteDoc(d("suscripciones", id)),
     borrarSesion: (uid, sid) => FS.deleteDoc(d("clientes", uid, "sesiones", sid)),
+    // Explorar: videos, lecturas y notas del coach para todos los que tienen cuenta (clientes o no)
+    onPublicaciones: cb => snapCol(FS.query(c("publicaciones"), FS.orderBy("creado", "desc"), FS.limit(60)), cb),
+    guardarPublicacion: (id, x) => id ? FS.updateDoc(d("publicaciones", id), { ...x, editado: ahora() }) : FS.addDoc(c("publicaciones"), { ...x, creado: ahora() }),
+    borrarPublicacion: id => FS.deleteDoc(d("publicaciones", id)),
     onChats: cb => snapCol(c("chats"), cb),
     onChat: (uid, cb) => snapDoc(d("chats", uid), cb),
     onMensajes: (uid, cb) => snapCol(FS.query(c("chats", uid, "mensajes"), FS.orderBy("creado", "desc"), FS.limit(150)), l => cb(l.reverse())),
@@ -203,6 +207,9 @@ function crearDemo(rol) {
     guardarCheckin: async (uid, x) => { (S.checkins[uid] ||= []).push({ id: nid(), ...cl(x), creado: new Date() }); emit(); },
     borrarCheckin: async (uid, cid) => { S.checkins[uid] = (S.checkins[uid] || []).filter(x => x.id !== cid); emit(); },
     borrarSesion: async (uid, sid) => { S.sesiones[uid] = (S.sesiones[uid] || []).filter(s => s.id !== sid); emit(); },
+    onPublicaciones: cb => sub(() => cb(cl(S.pubs.slice().sort((a, b) => b.creado - a.creado)))),
+    guardarPublicacion: async (id, x) => { if (id) Object.assign(S.pubs.find(p => p.id === id) || {}, cl(x), { editado: new Date() }); else S.pubs.push({ id: nid(), ...cl(x), creado: new Date() }); emit(); },
+    borrarPublicacion: async id => { S.pubs = S.pubs.filter(p => p.id !== id); emit(); },
     onChats: cb => sub(() => cb(Object.entries(S.chats).map(([id, c]) => ({ id, ...cl(c) })))),
     onChat: (uid, cb) => sub(() => cb(S.chats[uid] ? { id: uid, ...cl(S.chats[uid]) } : null)),
     onMensajes: (uid, cb) => sub(() => cb(cl((S.msgs[uid] || []).slice().sort((a, b) => a.creado - b.creado)))),
@@ -279,6 +286,11 @@ function datosDemo() {
       c3: { email: "luis@demo.com", nombre: "Luis Ortiz", estado: "pendiente", objetivo: "Fuerza", nivel: "Avanzado", edad: 31, peso: 195, altura: "6'0\"", diasSemana: 5, lesiones: "", bio: "", creado: hace(0, 9) }
     },
     invit: { "maria@demo.com": { nombre: "María", creado: hace(1) } },
+    pubs: [
+      { id: "p1", tipo: "video", titulo: "Cómo hacer el jalón al pecho bien", texto: "Los 3 errores que más veo en el gym y cómo arreglarlos. Pecho arriba, codos a los bolsillos 👇", url: "https://www.youtube.com/watch?v=CAwf7n6Luuc", fijada: true, creado: hace(2, 12) },
+      { id: "p2", tipo: "lectura", titulo: "¿Cuántas series por semana para crecer?", texto: "Resumen del estudio: entre 10 y 20 series semanales por músculo es donde la mayoría crece mejor. Más no siempre es mejor: la calidad de cada serie importa.", url: "https://pubmed.ncbi.nlm.nih.gov/27433992/", creado: hace(4, 9) },
+      { id: "p3", tipo: "nota", titulo: "Tip de la semana", texto: "Duerme 7-9 horas. Sin descanso no hay progreso, por más perfecto que sea tu plan 😴💪", creado: hace(6, 19) }
+    ],
     planes: { c1: plan },
     sesiones: { c1: sesiones },
     checkins: { c1: [{ id: "k1", fecha: key(hace(14)), peso: 170, animo: 4, nota: "Buena semana, comí bien.", fotos: [], creado: hace(14) },
@@ -308,7 +320,7 @@ const st = {
   tab: "", pila: [], filtro: "",
   mensajes: [], chatUid: null, unsubChat: [],
   ver: { uid: null, plan: null, sesiones: [], checkins: [], cargado: false }, unsubVer: [], checkins: [],
-  edit: null, diaSel: null, archivoPara: null
+  edit: null, diaSel: null, archivoPara: null, pubs: [], filtroPub: "todo"
 };
 let unsubBase = [];
 const limpiar = l => { l.forEach(f => { try { f(); } catch {} }); l.length = 0; };
@@ -365,6 +377,7 @@ async function iniciar() {
   }
 }
 $("carga-retry").onclick = iniciar;
+if (DEMO) window.stierDemo = { st, api: () => api, render };   // solo en la prueba: para revisar pantallas
 
 // El coach puede usar la app como cliente (su propia rutina, check-ins…) y volver cuando quiera
 const MODO_KEY = "stier-modo-cliente";
@@ -386,13 +399,14 @@ function alEntrar(u) {
   tag.hidden = !(DEMO || (st.esCoach && !st.coach));
   tag.onclick = st.esCoach && !st.coach ? () => cambiarModo(false) : null;
   unsubBase.push(api.onCoach(p => { st.perfilCoach = p || { nombre: "Coach STIER" }; cambio("coach"); }));
+  unsubBase.push(api.onPublicaciones(l => { st.pubs = l; cambio("pubs"); }));
   if (st.coach) {
     st.tab = "clientes";
     unsubBase.push(api.onClientes(l => { st.miPerfil = l.find(c => c.id === u.uid) || null; st.clientes = l.map(c => c.id === u.uid ? { ...c, soyYo: true } : c); cambio("clientes"); }));
     unsubBase.push(api.onChats(l => { st.chats = l; cambio("chats"); }));
     unsubBase.push(api.onInvitaciones(l => { st.invit = l; cambio("invit"); }));
     mostrar("app");
-    if (IR?.ir === "chat" && IR.uid) { st.tab = "chats"; st.pila = [{ v: "chat", uid: IR.uid }]; } else if (IR?.ir === "clientes") st.tab = "clientes";
+    if (IR?.ir === "chat" && IR.uid) { st.tab = "chats"; st.pila = [{ v: "chat", uid: IR.uid }]; } else if (IR?.ir === "clientes") st.tab = "clientes"; else if (IR?.ir === "explorar") st.tab = "explorar";
     IR = null; render();
   } else {
     st.tab = "perfil";
@@ -412,7 +426,7 @@ function alEntrar(u) {
         unsubBase.push(api.onPlan(u.uid, p => { st.plan = p; cambio("plan"); }));
         unsubBase.push(api.onSesiones(u.uid, l => { st.sesiones = l; cambio("sesiones"); }));
         unsubBase.push(api.onCheckins(u.uid, l => { st.checkins = l; cambio("checkins"); }));
-        if (IR?.ir === "chat" && conChat(st.yo)) st.tab = "chat"; else if (IR?.ir === "rutina") st.tab = "entreno";
+        if (IR?.ir === "chat" && conChat(st.yo)) st.tab = "chat"; else if (IR?.ir === "rutina") st.tab = "entreno"; else if (IR?.ir === "explorar") st.tab = "explorar";
         IR = null;
         unsubBase.push(api.onChat(u.uid, ch => { st.chat = ch; cambio("chat"); }));
       }
@@ -606,10 +620,10 @@ const vistaActual = () => st.pila.at(-1) || { v: st.tab };
 const DEPS = {
   clientes: ["clientes", "chats", "invit"], chats: ["chats", "clientes"], perfilCoach: ["coach", "clientes", "chats"],
   cliente: ["clientes", "ver", "chats"], plan: [], chat: ["coach", "clientes", "chat", "chats"],
-  entreno: ["plan", "sesiones", "yo", "checkins"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"]
+  entreno: ["plan", "sesiones", "yo", "checkins"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"], explorar: ["pubs", "coach"]
 };
 function nombreVista() {
-  if (!st.coach && st.yo && st.yo.estado !== "activo") return "espera";
+  if (!st.coach && st.yo && st.yo.estado !== "activo") return st.tab === "explorar" && !st.pila.length ? "explorar" : "espera";
   if (!st.coach && st.yo && !conChat(st.yo) && st.tab === "chat" && !st.pila.length) st.tab = "perfil";
   const v = vistaActual().v; return st.coach && v === "perfil" ? "perfilCoach" : v;
 }
@@ -643,18 +657,20 @@ function sincronizar() {
   }
 }
 
-const ICONOS = {"perfil":"<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7\"/></svg>","entreno":"<svg viewBox=\"0 0 24 24\"><path d=\"M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11\"/></svg>","clientes":"<svg viewBox=\"0 0 24 24\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6\"/><path d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7\"/></svg>","chat":"<svg viewBox=\"0 0 24 24\"><path d=\"M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z\"/></svg>"};
+const ICONOS = {"perfil":"<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7\"/></svg>","entreno":"<svg viewBox=\"0 0 24 24\"><path d=\"M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11\"/></svg>","clientes":"<svg viewBox=\"0 0 24 24\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6\"/><path d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7\"/></svg>","chat":"<svg viewBox=\"0 0 24 24\"><path d=\"M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z\"/></svg>","explorar":"<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m15.5 8.5-2 5-5 2 2-5z\"/></svg>","inicio":"<svg viewBox=\"0 0 24 24\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z\"/></svg>"};
 function pintarTabs() {
   const nv = nombreVista();
-  if (nv === "espera") { $("tabs").hidden = true; return; }
+  const espera = !st.coach && st.yo && st.yo.estado !== "activo";
   $("tabs").hidden = false;
+  const nuevas = st.coach ? 0 : pubsNuevas();
   const sinLeer = st.coach ? st.chats.reduce((n, c) => n + (c.sinLeerCoach || 0), 0) : (st.chat?.sinLeerCliente || 0);
   const pend = st.clientes.filter(c => c.estado === "pendiente").length;
   const tabs = st.coach
-    ? [["clientes", "🏋️", "Clientes", pend], ["chats", "💬", "Chats", sinLeer], ["perfil", "👤", "Perfil", 0]]
-    : [["perfil", "👤", "Perfil", 0], ["entreno", "🏋️", "Rutina", 0], ...(conChat(st.yo) ? [["chat", "💬", "Chat", sinLeer]] : [])];
+    ? [["clientes", "🏋️", "Clientes", pend], ["chats", "💬", "Chats", sinLeer], ["explorar", "🧭", "Explorar", 0], ["perfil", "👤", "Perfil", 0]]
+    : espera ? [["perfil", "🏠", "Inicio", 0], ["explorar", "🧭", "Explorar", nuevas]]
+    : [["perfil", "👤", "Perfil", 0], ["entreno", "🏋️", "Rutina", 0], ["explorar", "🧭", "Explorar", nuevas], ...(conChat(st.yo) ? [["chat", "💬", "Chat", sinLeer]] : [])];
   const activa = st.pila[0]?.v === "chat" && st.coach ? "chats" : st.tab;
-  $("tabs").innerHTML = tabs.map(([k, i, n, b]) => `<button data-tab="${k}" class="${activa === k ? "on" : ""}"><i>${ICONOS[k === "chats" ? "chat" : k]}</i>${n}${b ? `<span class="punto">${b > 99 ? "99+" : b}</span>` : ""}</button>`).join("");
+  $("tabs").innerHTML = tabs.map(([k, i, n, b]) => `<button data-tab="${k}" class="${activa === k ? "on" : ""}"><i>${ICONOS[k === "chats" ? "chat" : espera && k === "perfil" ? "inicio" : k]}</i>${n}${b ? `<span class="punto">${b > 99 ? "99+" : b}</span>` : ""}</button>`).join("");
 }
 $("tabs").onclick = ev => { const b = ev.target.closest("[data-tab]"); if (b) irTab(b.dataset.tab); };
 
@@ -681,7 +697,7 @@ function render(navego = false) {
   main.classList.toggle("chat-main", nv === "chat");
   if (nv !== "chat") chatPintado = null;
   ({ clientes: vClientes, chats: vChats, perfilCoach: vPerfilCoach, cliente: vClienteDet, plan: vPlan, chat: vChat,
-     entreno: vEntreno, perfil: vPerfil, historial: vHistorial, espera: vEspera, checkins: vCheckins })[nv]?.(v);
+     entreno: vEntreno, perfil: vPerfil, historial: vHistorial, espera: vEspera, checkins: vCheckins, explorar: vExplorar })[nv]?.(v);
   if ($("av-btn")) pintarAvisos();
   if (pagTit?.titulo) main.insertAdjacentHTML("afterbegin", `<div class="pag-tit"><h1>${esc(pagTit.titulo)}</h1>${pagTit.sub ? `<small>${esc(pagTit.sub)}</small>` : ""}</div>`);
   if (nv !== "chat") window.scrollTo(0, navego ? 0 : scroll);
@@ -1349,9 +1365,95 @@ function vEspera() {
       <b>${rech ? "Tu solicitud no fue aprobada" : pausa ? "Tu cuenta está en pausa" : "Tu coach está revisando tu solicitud"}</b>
       ${rech ? "Si crees que es un error, escríbele a tu coach por Instagram." : pausa ? "Cuando tu coach la active, vuelves a ver tu plan y tu chat." : "Ya le llegó tu información. Apenas te apruebe, aquí mismo vas a ver tu rutina y tu chat."}
     </div>
+    ${st.pubs.length ? `<button class="item" data-acc="ir-explorar" style="margin-bottom:12px"><span class="av">🧭</span><div class="txt"><b>Mientras tanto, mira Explorar</b><small>Videos, lecturas y tips de tu coach</small></div><span class="ir">›</span></button>` : ""}
     ${tarjetaPerfil(c, [], { editable: true })}
     ${tarjetaDatos(c)}
     <div class="fila-btn"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button><button class="btn peligro" data-acc="salir">Salir</button></div>`;
+}
+
+/* ---------- EXPLORAR: videos, lecturas y notas del coach (para todos) ---------- */
+const TIPOS_PUB = { video: ["▶", "Video"], lectura: ["📄", "Lectura"], nota: ["💡", "Tip"] };
+const VISTO_KEY = () => "stier-explorar-visto-" + (st.me?.uid || "");
+const pubsNuevas = () => { let v = 0; try { v = +localStorage.getItem(VISTO_KEY()) || 0; } catch {} if (!v) return 0; return st.pubs.filter(p => (aFecha(p.creado)?.getTime() || 0) > v).length; };
+function marcarVisto() { try { localStorage.setItem(VISTO_KEY(), String(Date.now())); } catch {} }
+function idYoutube(u) {
+  const m = String(u || "").match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+function dominio(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }
+function fuente(u) {
+  const d = dominio(u);
+  return /instagram\.com$/.test(d) ? "Instagram" : /tiktok\.com$/.test(d) ? "TikTok" : /youtube\.com$|youtu\.be$/.test(d) ? "YouTube" : d;
+}
+function fechaPub(t) {
+  const d = aFecha(t); if (!d) return "";
+  const dias = Math.floor((Date.now() - d.getTime()) / 864e5);
+  return dias < 1 ? "Hoy" : dias === 1 ? "Ayer" : dias < 7 ? `Hace ${dias} días` : d.getDate() + " " + MESES[d.getMonth()].slice(0, 3) + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
+}
+function tarjetaPub(p) {
+  const co = st.perfilCoach || {}, url = urlOK(p.url), yt = idYoutube(url), img = fotoOK(p.imagen), [ic, nom] = TIPOS_PUB[p.tipo] || TIPOS_PUB.nota;
+  const largo = (p.texto || "").length > 260;
+  let media = "";
+  if (yt) media = `<button class="pub-media video" data-acc="ver-video" data-yt="${esc(yt)}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')" aria-label="Ver video"><span class="play"></span></button>`;
+  else if (img) media = `<div class="pub-media"><img src="${img}" alt="" loading="lazy"></div>`;
+  const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">${p.tipo === "video" ? "▶" : "↗"}</span><span><b>${p.tipo === "video" ? "Ver video en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}</b><small>${esc(dominio(url))}</small></span><i>›</i></a>` : "";
+  return `<article class="pub${p.fijada ? " fijada" : ""}">
+    <header>${avatarCoach(co, "p")}<div><b>${esc(co.nombre || "Coach")}</b><small>${fechaPub(p.creado)} · ${ic} ${nom}</small></div>${p.fijada ? `<span class="pin">📌 Fijada</span>` : ""}</header>
+    ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ""}
+    ${p.texto ? `<p class="pub-txt${largo ? " corto" : ""}">${conEnlaces(p.texto)}</p>${largo ? `<button class="btn-link mas" data-acc="mas-pub">Ver más</button>` : ""}` : ""}
+    ${media}${enlace}
+    ${st.coach ? `<div class="pub-acc"><button data-acc="fijar-pub" data-id="${esc(p.id)}">${p.fijada ? "Desfijar" : "📌 Fijar"}</button><button data-acc="editar-pub" data-id="${esc(p.id)}">✏️ Editar</button><button class="mal" data-acc="borrar-pub" data-id="${esc(p.id)}">Borrar</button></div>` : ""}
+  </article>`;
+}
+function vExplorar() {
+  cabecera("Explorar", st.coach ? "Lo ven todos: clientes y no clientes" : "Videos, lecturas y tips de tu coach");
+  const f = st.filtroPub, l = st.pubs.filter(p => f === "todo" || p.tipo === f).sort((a, b) => (b.fijada ? 1 : 0) - (a.fijada ? 1 : 0));
+  const hay = t => st.pubs.some(p => p.tipo === t);
+  const chips = [["todo", "Todo"], ["video", "Videos"], ["lectura", "Lecturas"], ["nota", "Tips"]].filter(([k]) => k === "todo" || hay(k));
+  $("vista").innerHTML = `${st.coach ? `<button class="btn ancho" data-acc="nueva-pub" style="margin-bottom:12px">+ Publicar</button>` : ""}
+    ${chips.length > 2 ? `<div class="chips izq" style="margin-bottom:12px">${chips.map(([k, n]) => `<button class="chip ${f === k ? "on" : ""}" data-acc="filtro-pub" data-f="${k}">${n}</button>`).join("")}</div>` : ""}
+    ${l.length ? l.map(tarjetaPub).join("") : `<div class="card vacio"><b>${st.coach ? "Todavía no has publicado nada" : "Pronto hay contenido aquí"}</b>${st.coach ? "Comparte tus videos, artículos o estudios que recomiendes y tips. Lo ve todo el que tenga cuenta, aunque no sea cliente." : "Tu coach va a compartir videos, lecturas y tips."}</div>`}`;
+  if (!st.coach) { marcarVisto(); pintarTabs(); }
+}
+function editarPub(p) {
+  const x = p || { tipo: "video", titulo: "", texto: "", url: "", imagen: null, fijada: false };
+  let imagen = fotoOK(x.imagen), tipo = x.tipo || "video";
+  const h = abrirHoja(`<h2>${p ? "Editar publicación" : "Nueva publicación"}</h2>
+    <form class="frm" id="pub-frm" style="max-width:none">
+      <div class="campo"><span class="lbl">Tipo</span><div class="seg" id="pub-tipo">${Object.entries(TIPOS_PUB).map(([k, [ic, n]]) => `<button type="button" data-t="${k}" class="${tipo === k ? "on" : ""}">${ic} ${n}</button>`).join("")}</div></div>
+      <label>Título<input name="titulo" maxlength="120" value="${esc(x.titulo || "")}" placeholder="Ej: Cómo hacer el jalón al pecho bien"></label>
+      <label>Texto<textarea name="texto" maxlength="3000" rows="5" placeholder="Explica de qué trata, un resumen del artículo, o tu tip…">${esc(x.texto || "")}</textarea></label>
+      <label><span id="pub-url-lbl"></span><input name="url" type="url" inputmode="url" value="${esc(x.url || "")}" placeholder="https://…"></label>
+      <div class="campo" id="pub-foto-campo"><span class="lbl">Foto (opcional)</span><div id="pub-foto"></div><button type="button" class="btn sec chico" id="pub-addfoto"></button></div>
+      <label class="check"><input type="checkbox" name="fijada" ${x.fijada ? "checked" : ""}> Fijar arriba de todo</label>
+      <p class="err" id="pub-err"></p>
+      <div class="fila-btn"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">${p ? "Guardar" : "Publicar"}</button></div>
+    </form>`);
+  const pintar = () => {
+    h.querySelectorAll("#pub-tipo [data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tipo));
+    h.querySelector("#pub-url-lbl").textContent = tipo === "video" ? "Enlace del video (YouTube, Instagram o TikTok)" : tipo === "lectura" ? "Enlace del artículo o estudio" : "Enlace (opcional)";
+    h.querySelector("#pub-foto").innerHTML = imagen ? `<div class="pub-foto-prev"><img src="${imagen}" alt=""><button type="button" id="pub-quitar">✕</button></div>` : "";
+    h.querySelector("#pub-addfoto").textContent = imagen ? "Cambiar foto" : "📷 Añadir foto";
+    const q = h.querySelector("#pub-quitar"); if (q) q.onclick = () => { imagen = null; pintar(); };
+  };
+  h.querySelector("#pub-tipo").onclick = ev => { const b = ev.target.closest("[data-t]"); if (b) { tipo = b.dataset.t; pintar(); } };
+  h.querySelector("#pub-addfoto").onclick = () => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { let d = await achicar(f, 1280, .75); if (d.length > 700000) d = await achicar(f, 900, .6); imagen = d; pintar(); } catch { toast("No se pudo abrir esa foto."); } };
+    inp.click();
+  };
+  h.querySelector("#pub-frm").onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target), err = h.querySelector("#pub-err");
+    const datos = { tipo, titulo: String(f.get("titulo") || "").trim().slice(0, 120), texto: String(f.get("texto") || "").trim().slice(0, 3000), url: String(f.get("url") || "").trim().slice(0, 500), imagen: imagen || null, fijada: !!f.get("fijada") };
+    if (datos.url && !urlOK(datos.url)) { err.textContent = "El enlace tiene que empezar con https://"; return; }
+    if (tipo !== "nota" && !datos.url) { err.textContent = tipo === "video" ? "Pega el enlace del video." : "Pega el enlace del artículo."; return; }
+    if (!datos.titulo && !datos.texto) { err.textContent = "Escribe un título o un texto."; return; }
+    const btn = ev.target.querySelector(".btn:not(.sec)"); btn.disabled = true; btn.textContent = "Guardando…";
+    if (await intentar(() => api.guardarPublicacion(p?.id || null, datos), p ? "Publicación guardada ✅" : "Publicado ✅ Ya lo ven todos")) { cerrarHoja(); st.filtroPub = "todo"; }
+    else { btn.disabled = false; btn.textContent = p ? "Guardar" : "Publicar"; }
+  };
+  pintar();
 }
 
 /* ---------- Fotos (se achican antes de guardarse) ---------- */
@@ -1460,6 +1562,14 @@ const ACC = {
   },
   "avisos": b => alternarAvisos(b),
   "stats": () => abrirStats(),
+  "ir-explorar": () => irTab("explorar"),
+  "nueva-pub": () => editarPub(null),
+  "editar-pub": b => editarPub(st.pubs.find(p => p.id === b.dataset.id)),
+  "borrar-pub": async b => { if (await confirmar("¿Borrar esta publicación? Nadie la va a ver más.", "Borrar", true)) intentar(() => api.borrarPublicacion(b.dataset.id), "Publicación borrada"); },
+  "fijar-pub": b => { const p = st.pubs.find(x => x.id === b.dataset.id); if (p) intentar(() => api.guardarPublicacion(p.id, { fijada: !p.fijada }), p.fijada ? "Ya no está fijada" : "Fijada arriba 📌"); },
+  "filtro-pub": b => { st.filtroPub = b.dataset.f; render(); },
+  "ver-video": b => { const id = b.dataset.yt; b.outerHTML = `<div class="pub-media video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; },
+  "mas-pub": b => { b.closest(".pub").classList.add("abierta"); b.remove(); },
   "modo-cliente": () => cambiarModo(true),
   "modo-coach": () => cambiarModo(false),
   "mi-rutina": async () => {

@@ -100,6 +100,19 @@ service cloud.firestore {
       allow delete: if request.auth != null && id.matches(request.auth.uid + '_[a-z0-9]+');
     }
 
+    // Explorar: videos, lecturas y tips del coach. Los ve todo el que tenga cuenta (cliente o no); solo el coach publica
+    match /publicaciones/{id} {
+      allow read: if request.auth != null;
+      allow create, update: if esCoach()
+        && request.resource.data.keys().hasOnly(['tipo','titulo','texto','url','imagen','fijada','creado','editado'])
+        && request.resource.data.tipo in ['video','lectura','nota']
+        && (!('titulo' in request.resource.data) || (request.resource.data.titulo is string && request.resource.data.titulo.size() <= 120))
+        && (!('texto' in request.resource.data) || (request.resource.data.texto is string && request.resource.data.texto.size() <= 3000))
+        && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 500))
+        && (!('imagen' in request.resource.data) || request.resource.data.imagen == null || (request.resource.data.imagen is string && request.resource.data.imagen.size() < 900000));
+      allow delete: if esCoach();
+    }
+
     // Plan de entreno de cada cliente: solo el coach lo escribe
     match /planes/{uid} {
       allow read: if esYo(uid) || esCoach();

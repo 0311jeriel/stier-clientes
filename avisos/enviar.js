@@ -63,6 +63,13 @@ async function main() {
           title: `💬 ${nombreCoach}${mas}`, body: resumen(u) });
       }
     }
+    // Explorar: publicación nueva → a todos los que tienen avisos (menos el coach)
+    const pubs = await db.collection("publicaciones").where("creado", ">", desde).get();
+    for (const p of pubs.docs) {
+      const x = p.data(), ic = x.tipo === "video" ? "▶" : x.tipo === "lectura" ? "📄" : "💡";
+      avisos.push({ clave: `pub__${p.id}`, para: "*", excepto: coachUid, tag: "explorar", url: `${URL_APP}?ir=explorar`,
+        title: `${ic} Nuevo en Explorar`, body: (x.titulo || x.texto || "Tu coach compartió algo nuevo").slice(0, 120) });
+    }
     // Rutina nueva o cambiada
     const planes = await db.collection("planes").where("actualizado", ">", desde).get();
     for (const p of planes.docs) {
@@ -103,7 +110,7 @@ async function main() {
   for (const a of avisos) {
     if (!a.para || await yaEnviado(a.clave)) continue;
     const payload = JSON.stringify({ title: a.title, body: a.body, url: a.url, tag: a.tag });
-    for (const s of subs.filter(s => a.para === "*" || s.uid === a.para)) {
+    for (const s of subs.filter(s => (a.para === "*" || s.uid === a.para) && s.uid !== a.excepto)) {
       if (PRUEBA) { console.log(`[prueba] ${s.email}: ${a.title} — ${a.body}`); continue; }
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 12 * 3600, urgency: "high" });

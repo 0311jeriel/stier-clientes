@@ -524,3 +524,38 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 600; font-size: 15px; padding: 16px; }
 .res-elegir b { font-size: 40px; }
 .res-elegir small { color: var(--suave); font-weight: 500; font-size: 13px; }
+
+/* ---------- Explorar: publicaciones del coach ---------- */
+.pub { background: var(--card); border: 1px solid var(--linea); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
+.pub.fijada { border-color: rgba(88,99,251,.45); }
+.pub header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pub header b { display: block; font-size: 14px; }
+.pub header small { color: var(--suave); font-size: 12px; }
+.pub .pin { margin-left: auto; font-size: 11.5px; color: var(--acento2); font-weight: 700; }
+.pub h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; line-height: 1.25; }
+.pub-txt { margin: 0; font-size: 14.5px; line-height: 1.5; color: #d6d6de; white-space: pre-line; overflow-wrap: anywhere; }
+.pub-txt.corto { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.pub.abierta .pub-txt.corto { display: block; }
+.pub .mas { padding: 4px 0 0; font-size: 13.5px; }
+.pub-media { display: block; width: 100%; margin-top: 12px; border-radius: 14px; overflow: hidden; background: #0a0a0d; border: 1px solid var(--linea); padding: 0; }
+.pub-media img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+.pub-media.video { position: relative; aspect-ratio: 16 / 9; background-size: cover; background-position: center; cursor: pointer; }
+.pub-media.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.pub-media .play { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(88,99,251,.92); box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.pub-media .play::after { content: ""; position: absolute; left: 25px; top: 19px; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+.pub-enlace { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 11px 12px; border-radius: 14px; background: var(--card2); border: 1px solid var(--linea); color: var(--txt); text-decoration: none; }
+.pub-enlace .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(88,99,251,.16); color: var(--acento2); font-size: 16px; flex: none; }
+.pub-enlace b { display: block; font-size: 14px; }
+.pub-enlace small { color: var(--suave); font-size: 12px; }
+.pub-enlace i { margin-left: auto; font-style: normal; color: var(--suave); font-size: 20px; }
+.pub-acc { display: flex; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linea); }
+.pub-acc button { flex: 1; background: none; border: 1px solid var(--linea); border-radius: 10px; color: var(--suave); font: 600 12.5px Barlow, system-ui, sans-serif; padding: 7px 4px; }
+.pub-acc button.mal { color: var(--mal); border-color: rgba(255,93,108,.35); }
+.seg { display: flex; gap: 6px; }
+.seg button { flex: 1; border: 1px solid var(--linea); background: var(--card2); color: var(--suave); border-radius: 12px; padding: 9px 4px; font: 600 13.5px Barlow, system-ui, sans-serif; }
+.seg button.on { background: var(--acento); border-color: var(--acento); color: #fff; }
+label.check { flex-direction: row !important; align-items: center; gap: 10px; font-size: 14px; }
+label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
+.pub-foto-prev { position: relative; margin-bottom: 8px; }
+.pub-foto-prev img { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; }
+.pub-foto-prev button { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; }
