@@ -637,3 +637,12 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .pub-mas { color: var(--acento2); }
 /* Explorar: títulos en bold */
 .pub h3, .pub-cabeza h3 { font-family: Barlow, system-ui, sans-serif; font-weight: 800; font-size: 19px; line-height: 1.22; letter-spacing: -.2px; padding-top: 0; }
+/* Cronómetro: pausa */
+.crono .crono-t { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; display: flex; flex-direction: column; }
+.crono.pausado { border-color: rgba(255,194,75,.45); }
+.crono.pausado #crono-t { color: var(--aviso); }
+.crono .reanudar { background: var(--aviso) !important; color: #111 !important; border-color: var(--aviso) !important; font-weight: 700; }
+/* Papelera */
+.papelera-btn { font-size: 13px; color: var(--suave); }
+.pap-item { align-items: center; }
+.pap-item .btn.chico { flex: none; padding: 8px 12px; font-size: 13px; width: auto; }

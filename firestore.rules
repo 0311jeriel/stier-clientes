@@ -68,7 +68,8 @@ service cloud.firestore {
       // Entrenos que el cliente registra
       match /sesiones/{sid} {
         allow read: if esYo(uid) || esCoach();
-        allow create: if esYo(uid) && activo(uid)
+        // El coach también puede crearlo: así recupera de la papelera un entreno que borró por error
+        allow create: if ((esYo(uid) && activo(uid)) || esCoach())
           && request.resource.data.keys().hasOnly(['fecha','dia','titulo','series','nota','duracion','creado'])
           && request.resource.data.fecha is string
           && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')

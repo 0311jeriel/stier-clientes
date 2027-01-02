@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 35;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 36;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -848,7 +848,7 @@ function vClienteDet(v) {
     <div class="card"><h3>📋 Rutina<span class="der suave" style="font-weight:600;font-size:12px">${plan?.actualizado ? "Actualizado " + haceCuanto(plan.actualizado) : ""}</span></h3>
       ${plan?.dias?.length ? plan.dias.map((d, i) => `<div class="record"><span><b style="color:var(--txt)">${d.semana?.length ? esc(diasDe(d)) : "Día " + (i + 1)}</b> · ${esc(d.titulo)}</span><span class="suave">${(d.ejercicios || []).length} ejercicios</span></div>`).join("")
         : `<div class="suave">Todavía no tiene rutina. Toca “Crear rutina”.</div>`}</div>
-    <div class="sec-tit">Últimos entrenos</div>${listaSesiones(ses, 10, true)}
+    <div class="sec-tit">Últimos entrenos</div>${btnPapelera(v.uid, "display:block;margin:0 0 8px")}${listaSesiones(ses, 10, true)}
     ${tarjetaDatos(c)}
     <div class="fila-btn">${c.estado === "activo" ? `<button class="btn sec" data-acc="pausar" data-id="${esc(c.id)}">⏸ Pausar</button>` : `<button class="btn ok" data-acc="aprobar" data-id="${esc(c.id)}">▶ Activar</button>`}
       ${c.soyYo ? "" : `<button class="btn peligro" data-acc="quitar-cliente" data-id="${esc(c.id)}">Quitar cliente</button>`}</div>`;
@@ -1015,6 +1015,16 @@ function vPerfilCoach() {
 const claveBorr = dia => `stier-borr-${st.me.uid}-${dia}`;
 function leerBorr(dia) { try { return JSON.parse(localStorage.getItem(claveBorr(dia))) || null; } catch { return null; } }
 const nuevoBorr = () => ({ inicio: null, ej: {}, nota: "" });
+// Tiempo del entreno: se congela mientras está en pausa. A las 2 h se pausa solo y hay que reanudarlo a mano.
+const LIMITE_MS = 2 * 3600 * 1000;
+const transcurrido = b => !b?.inicio ? 0 : (b.pausa || Date.now()) - b.inicio;
+function revisarPausa(i, b) {
+  if (!b?.inicio || b.pausa) return false;
+  const lim = b.limite || LIMITE_MS;
+  if (Date.now() - b.inicio < lim) return false;
+  b.pausa = b.inicio + lim; b.autoPausa = true; guardarBorr(i, b); pararDescanso();
+  return true;
+}
 function guardarBorr(dia, b) { try { localStorage.setItem(claveBorr(dia), JSON.stringify(b)); } catch {} }
 function diaSugerido() {
   const n = st.plan?.dias?.length || 0; if (!n) return 0;
@@ -1037,13 +1047,14 @@ function vEntreno() {
   const hecho = st.sesiones.some(s => s.fecha === hoy() && s.dia === i);
   cabecera("Mi rutina", `${st.plan.nombre || "Plan de entreno"} · ${dias.length} día${dias.length === 1 ? "" : "s"}`);
   const b = leerBorr(i) || nuevoBorr();
+  if (revisarPausa(i, b)) setTimeout(() => toast("⏸ Pausamos tu entreno: llevaba 2 horas. Toca Reanudar si sigues entrenando.", 6000), 50);
   const total = dia.ejercicios.reduce((n, e) => n + (+e.s || 0), 0);
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(x => x?.ok).length, 0);
   $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}
     <div class="dias">${dias.map((d, k) => `<button class="dia ${k === i ? "on" : ""}" data-acc="dia" data-d="${k}"><small>${d.semana?.length ? esc(diasDe(d)).toUpperCase() : "DÍA " + (k + 1)}${k === diaSugerido() ? " · HOY" : ""}</small><b>${esc(d.titulo)}</b></button>`).join("")}</div>
     ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b>✅ Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
-    ${b.inicio ? `<div class="crono"><div><small>⏱ ${esc(dia.titulo)}</small><b id="crono-t">${fmtDur(Date.now() - b.inicio)}</b></div>
-        <button data-acc="descanso-manual">Descanso</button><button data-acc="terminar" class="fin">Terminar</button><button data-acc="cancelar-entreno" class="x" aria-label="Borrar entreno"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>`
+    ${b.inicio ? `<div class="crono${b.pausa ? " pausado" : ""}"><button class="crono-t" data-acc="pausa" aria-label="${b.pausa ? "Reanudar" : "Pausar"}"><small>${b.pausa ? "⏸ En pausa" : "⏱ " + esc(dia.titulo)}</small><b id="crono-t">${fmtDur(transcurrido(b))}</b></button>
+        ${b.pausa ? `<button data-acc="pausa" class="reanudar">Reanudar</button>` : `<button data-acc="descanso-manual">Descanso</button>`}<button data-acc="terminar" class="fin">Terminar</button><button data-acc="cancelar-entreno" class="x" aria-label="Borrar entreno"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>`
       : `<button class="btn ancho empezar" data-acc="empezar">▶ Empezar entreno</button>`}
     <div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Progreso de hoy</b><span class="suave" id="prog-txt">${listas}/${total} series</span></div>
       <div class="barra"><i id="prog" style="width:${total ? Math.round(listas / total * 100) : 0}%"></i></div></div>
@@ -1061,7 +1072,7 @@ function vEntreno() {
             <button class="ck" data-acc="serie" aria-label="Serie hecha">✓</button></div>`; }).join("")}
       </div>`; }).join("")}
     <div class="card"><label class="lbl">¿Cómo te sentiste? (tu coach lo ve)</label><textarea id="nota-ses" maxlength="500" placeholder="Ej: el jalón se sintió liviano, la rodilla bien…">${esc(b.nota || "")}</textarea></div>
-    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>`;
+    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>${btnPapelera(st.me.uid, "display:block;margin:2px auto 0")}`;
   const nota = $("nota-ses"); nota.oninput = () => { const bb = leerBorr(i) || b; bb.nota = nota.value; guardarBorr(i, bb); };
 }
 $("vista").addEventListener("input", ev => {   // pesos y reps mientras entrena
@@ -1101,7 +1112,7 @@ async function terminarEntreno() {
   const i = st.diaSel, dia = st.plan.dias[i], b = leerBorr(i); if (!b) return;
   const series = dia.ejercicios.map((e, j) => ({ n: e.n, s: (b.ej[j] || []).filter(x => x?.ok).map(x => ({ p: num(x.p), r: num(x.r), ok: true })) })).filter(e => e.s.length);
   if (!series.length) { toast("Marca al menos una serie ✓ para terminar"); return; }
-  const durMs = b.inicio ? Date.now() - b.inicio : 0;
+  const durMs = transcurrido(b);
   const datos = { fecha: hoy(), dia: i, titulo: dia.titulo, series, nota: ($("nota-ses")?.value || "").trim().slice(0, 500), duracion: Math.max(1, Math.round(durMs / 60000)) };
   const ok = await intentar(async () => {
     await api.guardarSesion(st.me.uid, datos);
@@ -1115,9 +1126,55 @@ async function terminarEntreno() {
   }
 }
 
+/* Papelera: los entrenos borrados (en curso o guardados) se pueden recuperar durante 24 h (en este teléfono) */
+const PAPELERA_MS = 24 * 3600 * 1000;
+const clavePap = () => "stier-papelera-" + (st.me?.uid || "");
+function leerPap() {
+  let l = []; try { l = JSON.parse(localStorage.getItem(clavePap())) || []; } catch {}
+  const vivos = l.filter(x => Date.now() - x.borrado < PAPELERA_MS);
+  if (vivos.length !== l.length) guardarPap(vivos);
+  return vivos;
+}
+function guardarPap(l) { try { localStorage.setItem(clavePap(), JSON.stringify(l.slice(0, 30))); } catch {} }
+function aPapelera(x) { guardarPap([{ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), borrado: Date.now(), ...x }, ...leerPap()]); }
+const papDe = uid => leerPap().filter(x => x.uid === uid);
+function btnPapelera(uid, estilo = "") { const n = papDe(uid).length; return n ? `<button class="btn-link papelera-btn" data-acc="papelera" data-uid="${esc(uid)}" style="${estilo}">🗑 Papelera (${n}) · se vacía en 24 h</button>` : ""; }
+function abrirPapelera(uid) {
+  const l = papDe(uid);
+  if (!l.length) { cerrarHoja(); toast("La papelera está vacía"); render(); return; }
+  const h = abrirHoja(`<h2>Papelera</h2><p class="suave" style="margin-top:-6px">Los entrenos borrados se quedan aquí 24 horas. Después se borran para siempre.</p>
+    <div class="lista">${l.map(x => { const falta = PAPELERA_MS - (Date.now() - x.borrado), hh = Math.max(1, Math.ceil(falta / 3600000));
+      const series = x.tipo === "guardado" ? (x.sesion.series || []).reduce((n, e) => n + (e.s || []).length, 0) : Object.values(x.borr?.ej || {}).reduce((n, f) => n + f.filter(z => z?.ok).length, 0);
+      return `<div class="item pap-item"><div class="txt"><b>${esc(x.titulo || "Entreno")}</b><small>${x.tipo === "guardado" ? diaHumano(x.sesion.fecha) + " · guardado" : "En curso"} · ${series} series · se borra en ${hh} h</small></div>
+        <button class="btn chico" data-rec="${esc(x.id)}">Recuperar</button></div>`; }).join("")}</div>
+    <button class="btn sec ancho" data-cerrar style="margin-top:12px">Cerrar</button>`);
+  h.onclick = async ev => {
+    const b = ev.target.closest("[data-rec]"); if (!b) return;
+    const x = leerPap().find(z => z.id === b.dataset.rec); if (!x) return;
+    if (x.tipo === "curso") {
+      if (localStorage.getItem(claveBorr(x.dia))) { toast("Ya tienes un entreno en curso de ese día. Termínalo o bórralo primero."); return; }
+      localStorage.setItem(claveBorr(x.dia), JSON.stringify(x.borr));
+    } else {
+      const { id, creado, ...datos } = x.sesion;
+      b.disabled = true;
+      if (!await intentar(() => api.guardarSesion(x.uid, datos))) { b.disabled = false; return; }
+    }
+    guardarPap(leerPap().filter(z => z.id !== x.id));
+    toast("Entreno recuperado ✅");
+    if (x.tipo === "curso" && !st.coach) { cerrarHoja(); st.diaSel = x.dia; irTab("entreno"); return; }
+    if (papDe(uid).length) abrirPapelera(uid); else cerrarHoja();
+    render();
+  };
+}
+
 /* Cronómetro del entreno */
 const fmtDur = ms => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`; };
-setInterval(() => { const el = $("crono-t"); if (!el || st.diaSel == null) return; const b = leerBorr(st.diaSel); if (b?.inicio) el.textContent = fmtDur(Date.now() - b.inicio); }, 1000);
+setInterval(() => {
+  const el = $("crono-t"); if (!el || st.diaSel == null) return;
+  const b = leerBorr(st.diaSel); if (!b?.inicio) return;
+  if (revisarPausa(st.diaSel, b)) { vibrar([80, 60, 80]); const y = scrollY; render(); scrollTo(0, y); toast("⏸ Pausamos tu entreno: llevaba 2 horas. Toca Reanudar si sigues entrenando.", 6000); return; }
+  el.textContent = fmtDur(transcurrido(b));
+}, 1000);
 function empezarEntreno(i) {
   const b = leerBorr(i) || nuevoBorr();
   if (!b.inicio) { b.inicio = Date.now(); guardarBorr(i, b); vibrar(40); toast("¡A darle! ⏱ El tiempo está corriendo"); }
@@ -1255,7 +1312,7 @@ $("descanso").onclick = ev => {
 
 function vHistorial() {
   cabecera("Mis entrenos", `${st.sesiones.length} registrados`);
-  $("vista").innerHTML = listaSesiones(st.sesiones, 80, true);
+  $("vista").innerHTML = btnPapelera(st.me.uid, "display:block;margin:0 auto 10px") + listaSesiones(st.sesiones, 80, true);
 }
 
 /* ---------- CLIENTE: Perfil ---------- */
@@ -1607,9 +1664,18 @@ const ACC = {
   },
   "cancelar-entreno": () => {
     const dia = st.diaSel, copia = localStorage.getItem(claveBorr(dia));
+    let borr = null; try { borr = JSON.parse(copia); } catch {}
+    if (borr) aPapelera({ tipo: "curso", uid: st.me.uid, dia, titulo: st.plan?.dias?.[dia]?.titulo || "Entreno", borr });
     localStorage.removeItem(claveBorr(dia)); pararDescanso(); render();
-    toast("Entreno borrado", 6000, { txt: "Deshacer", fn: () => { if (copia) localStorage.setItem(claveBorr(dia), copia); st.diaSel = dia; render(); } });
+    toast("Entreno a la papelera (24 h)", 6000, { txt: "Deshacer", fn: () => { if (copia) localStorage.setItem(claveBorr(dia), copia); guardarPap(leerPap().filter(z => !(z.tipo === "curso" && z.dia === dia && z.uid === st.me.uid && z.borr?.inicio === borr?.inicio))); st.diaSel = dia; render(); } });
   },
+  "pausa": () => {
+    const i = st.diaSel, b = leerBorr(i); if (!b?.inicio) return;
+    if (b.pausa) { const ya = b.pausa - b.inicio; b.inicio = Date.now() - ya; b.pausa = null; if (b.autoPausa) { b.limite = ya + LIMITE_MS; b.autoPausa = false; } toast("▶ Seguimos. El tiempo corre otra vez"); }
+    else { b.pausa = Date.now(); pararDescanso(); toast("⏸ Entreno en pausa"); }
+    guardarBorr(i, b); vibrar(30); const y = scrollY; render(); scrollTo(0, y);
+  },
+  "papelera": b => abrirPapelera(b.dataset.uid),
   "ir-clientes": () => irTab("clientes"),
   "historial": () => ir({ v: "historial" }),
   "checkins": b => ir({ v: "checkins", uid: b.dataset.id }),
@@ -1620,8 +1686,13 @@ const ACC = {
   "serie": b => marcarSerie(b),
   "terminar": () => terminarEntreno(),
   "borrar-sesion": async b => {
-    if (!await confirmar("¿Borrar este entreno?", "Borrar", true)) return;
-    const uid = st.coach ? st.ver.uid : st.me.uid; intentar(() => api.borrarSesion(uid, b.dataset.id), "Entreno borrado");
+    if (!await confirmar("¿Borrar este entreno? Queda 24 horas en la papelera por si te equivocas.", "Borrar", true)) return;
+    const uid = st.coach ? st.ver.uid : st.me.uid, lista = st.coach ? st.ver.sesiones : st.sesiones, ses = lista.find(x => x.id === b.dataset.id);
+    const ok = await intentar(() => api.borrarSesion(uid, b.dataset.id));
+    if (ok && ses) {
+      const { creado, ...sesion } = ses; aPapelera({ tipo: "guardado", uid, titulo: ses.titulo, sesion: JSON.parse(JSON.stringify(sesion)) });
+      toast("Entreno en la papelera (24 h)", 6000, { txt: "Ver papelera", fn: () => abrirPapelera(uid) }); render();
+    }
   },
   // Editor de plan
   "dia-nuevo": () => { st.edit.plan.dias.push({ titulo: "", ejercicios: [nuevoEj()] }); st.edit.sucio = true; render(); },
