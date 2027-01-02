@@ -678,3 +678,5 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .tipo-cli button.on { border-color: var(--acento); background: rgba(88,99,251,.16); }
 .tipo-cli button.on small { color: #c9ccff; }
 .etq.prem { color: #c9ccff; border-color: rgba(88,99,251,.5); background: rgba(88,99,251,.14); }
+.rut-editar { display: flex; justify-content: flex-end; margin: -2px 0 10px; }
+.rut-editar .btn { width: auto; padding: 8px 14px; font-size: 13.5px; }

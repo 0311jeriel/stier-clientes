@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 41;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 42;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1107,6 +1107,7 @@ function vEntreno() {
   const total = dia.ejercicios.reduce((n, e) => n + (+e.s || 0), 0);
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(x => x?.ok).length, 0);
   $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}
+    ${armaSuRutina() ? `<div class="rut-editar"><button class="btn sec chico" data-acc="mi-rutina-cliente">${ico("editar", 14)} Editar mi rutina</button></div>` : ""}
     <div class="dias">${dias.map((d, k) => `<button class="dia ${k === i ? "on" : ""}" data-acc="dia" data-d="${k}"><small>${d.semana?.length ? esc(diasDe(d)).toUpperCase() : "DÍA " + (k + 1)}${k === diaSugerido() ? " · HOY" : ""}</small><b>${esc(d.titulo)}</b></button>`).join("")}</div>
     ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b class="con-ic" style="color:var(--ok)">${ico("check")} Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
     ${b.inicio ? `<div class="crono${b.pausa ? " pausado" : ""}"><button class="crono-t" data-acc="pausa" aria-label="${b.pausa ? "Reanudar" : "Pausar"}"><small>${b.pausa ? ico("pausa", 12) + " En pausa" : ico("reloj", 12) + " " + esc(dia.titulo)}</small><b id="crono-t">${fmtDur(transcurrido(b))}</b></button>
@@ -1128,7 +1129,7 @@ function vEntreno() {
             <button class="ck" data-acc="serie" aria-label="Serie hecha">✓</button></div>`; }).join("")}
       </div>`; }).join("")}
     <div class="card"><label class="lbl">¿Cómo te sentiste? (tu coach lo ve)</label><textarea id="nota-ses" maxlength="500" placeholder="Ej: el jalón se sintió liviano, la rodilla bien…">${esc(b.nota || "")}</textarea></div>
-    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>${armaSuRutina() ? `<button class="btn-link ancho" data-acc="mi-rutina-cliente" style="margin-top:2px">${ico("editar", 13)} Editar mi rutina</button>` : ""}${btnPapelera(st.me.uid, "display:block;margin:2px auto 0")}`;
+    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>${btnPapelera(st.me.uid, "display:block;margin:2px auto 0")}`;
   const nota = $("nota-ses"); nota.oninput = () => { const bb = leerBorr(i) || b; bb.nota = nota.value; guardarBorr(i, bb); };
 }
 $("vista").addEventListener("input", ev => {   // pesos y reps mientras entrena
