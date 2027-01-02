@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 37;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 38;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1142,7 +1142,7 @@ const PAPELERA_MS = 24 * 3600 * 1000;
 const msDe = t => aFecha(t)?.getTime() || Date.now();
 const vencidos = new Set();
 function papDe(uid) {
-  const l = uid === st.me?.uid ? st.pap : uid === st.ver.uid ? st.ver.pap : [];
+  const l = st.coach ? (uid === st.ver.uid ? st.ver.pap : []) : uid === st.me?.uid ? st.pap : [];   // el coach ve la de la ficha abierta (también la suya)
   const vivos = [];
   for (const x of l) {
     if (Date.now() - msDe(x.borrado) < PAPELERA_MS) { vivos.push(x); continue; }
@@ -1182,7 +1182,7 @@ function abrirPapelera(uid) {
     }
     b.disabled = true;
     await api.quitarPapelera(uid, x.id).catch(() => {});
-    if (uid === st.me.uid) st.pap = st.pap.filter(z => z.id !== x.id); else st.ver.pap = st.ver.pap.filter(z => z.id !== x.id);
+    if (st.coach) st.ver.pap = st.ver.pap.filter(z => z.id !== x.id); else st.pap = st.pap.filter(z => z.id !== x.id);
     toast("Entreno recuperado ✅");
     if (x.tipo === "curso" && !st.coach) { cerrarHoja(); st.diaSel = x.dia; irTab("entreno"); return; }
     if (papDe(uid).length) abrirPapelera(uid); else cerrarHoja();
