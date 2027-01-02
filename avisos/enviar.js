@@ -106,6 +106,14 @@ async function main() {
     }
   }
 
+  // Papelera: lo que lleva más de 24 h se borra para siempre
+  let vaciados = 0;
+  for (const uid of clientes.keys()) {
+    const viejos = await db.collection(`clientes/${uid}/papelera`).where("expira", "<", TS.fromDate(ahora)).get();
+    for (const d of viejos.docs) { if (!PRUEBA) await d.ref.delete(); vaciados++; }
+  }
+  if (vaciados) console.log(`Papelera: ${vaciados} entrenos vencidos ${PRUEBA ? "(se borrarían)" : "borrados"}.`);
+
   let mandados = 0, borradas = 0;
   for (const a of avisos) {
     if (!a.para || await yaEnviado(a.clave)) continue;

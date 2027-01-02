@@ -77,6 +77,16 @@ service cloud.firestore {
         allow delete: if esYo(uid) || esCoach();
       }
 
+      // Papelera de entrenos borrados (24 h). La ven y la usan el cliente y el coach, desde cualquier teléfono
+      match /papelera/{pid} {
+        allow read, delete: if esYo(uid) || esCoach();
+        allow create: if (esYo(uid) || esCoach())
+          && request.resource.data.keys().hasOnly(['tipo','dia','titulo','json','borrado','expira'])
+          && request.resource.data.tipo in ['curso','guardado']
+          && request.resource.data.json is string && request.resource.data.json.size() < 200000
+          && (!('titulo' in request.resource.data) || (request.resource.data.titulo is string && request.resource.data.titulo.size() <= 80));
+      }
+
       // Check-ins semanales (peso, ánimo, nota y hasta 3 fotos)
       match /checkins/{cid} {
         allow read: if esYo(uid) || esCoach();

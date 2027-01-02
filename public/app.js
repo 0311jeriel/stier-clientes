@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 36;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 37;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -155,6 +155,10 @@ async function crearFirebase() {
     guardarSuscripcion: (id, x) => FS.setDoc(d("suscripciones", id), { ...x, creada: ahora() }),
     borrarSuscripcion: id => FS.deleteDoc(d("suscripciones", id)),
     borrarSesion: (uid, sid) => FS.deleteDoc(d("clientes", uid, "sesiones", sid)),
+    // Papelera de entrenos (24 h), compartida entre teléfonos
+    onPapelera: (uid, cb) => snapCol(FS.query(c("clientes", uid, "papelera"), FS.orderBy("borrado", "desc"), FS.limit(30)), cb),
+    aPapelera: (uid, x) => FS.addDoc(c("clientes", uid, "papelera"), { ...x, borrado: ahora(), expira: FS.Timestamp.fromMillis(Date.now() + 24 * 3600 * 1000) }),
+    quitarPapelera: (uid, pid) => FS.deleteDoc(d("clientes", uid, "papelera", pid)),
     // Explorar: videos, lecturas y notas del coach para todos los que tienen cuenta (clientes o no)
     onPublicaciones: cb => snapCol(FS.query(c("publicaciones"), FS.orderBy("creado", "desc"), FS.limit(60)), cb),
     guardarPublicacion: (id, x) => id ? FS.updateDoc(d("publicaciones", id), { ...x, editado: ahora() }) : FS.addDoc(c("publicaciones"), { ...x, creado: ahora() }),
@@ -207,6 +211,9 @@ function crearDemo(rol) {
     guardarCheckin: async (uid, x) => { (S.checkins[uid] ||= []).push({ id: nid(), ...cl(x), creado: new Date() }); emit(); },
     borrarCheckin: async (uid, cid) => { S.checkins[uid] = (S.checkins[uid] || []).filter(x => x.id !== cid); emit(); },
     borrarSesion: async (uid, sid) => { S.sesiones[uid] = (S.sesiones[uid] || []).filter(s => s.id !== sid); emit(); },
+    onPapelera: (uid, cb) => sub(() => cb(cl((S.pap[uid] || []).slice().sort((a, b) => b.borrado - a.borrado)))),
+    aPapelera: async (uid, x) => { const id = nid(); (S.pap[uid] ||= []).push({ id, ...cl(x), borrado: new Date(), expira: new Date(Date.now() + 24 * 3600 * 1000) }); emit(); return { id }; },
+    quitarPapelera: async (uid, pid) => { S.pap[uid] = (S.pap[uid] || []).filter(p => p.id !== pid); emit(); },
     onPublicaciones: cb => sub(() => cb(cl(S.pubs.slice().sort((a, b) => b.creado - a.creado)))),
     guardarPublicacion: async (id, x) => { if (id) Object.assign(S.pubs.find(p => p.id === id) || {}, cl(x), { editado: new Date() }); else S.pubs.push({ id: nid(), ...cl(x), creado: new Date() }); emit(); },
     borrarPublicacion: async id => { S.pubs = S.pubs.filter(p => p.id !== id); emit(); },
@@ -285,6 +292,7 @@ function datosDemo() {
         diasSemana: 3, lesiones: "", bio: "Primera vez con coach 💪", creado: hace(6) },
       c3: { email: "luis@demo.com", nombre: "Luis Ortiz", estado: "pendiente", objetivo: "Fuerza", nivel: "Avanzado", edad: 31, peso: 195, altura: "6'0\"", diasSemana: 5, lesiones: "", bio: "", creado: hace(0, 9) }
     },
+    pap: {},
     invit: { "maria@demo.com": { nombre: "María", creado: hace(1) } },
     pubs: [
       { id: "p1", tipo: "video", titulo: "Cómo hacer el jalón al pecho bien", texto: "Los 3 errores que más veo en el gym y cómo arreglarlos. Pecho arriba, codos a los bolsillos 👇", url: "https://www.youtube.com/watch?v=CAwf7n6Luuc", fijada: true, creado: hace(2, 12) },
@@ -320,7 +328,7 @@ const st = {
   tab: "", pila: [], filtro: "",
   mensajes: [], chatUid: null, unsubChat: [],
   ver: { uid: null, plan: null, sesiones: [], checkins: [], cargado: false }, unsubVer: [], checkins: [],
-  edit: null, diaSel: null, archivoPara: null, pubs: [], filtroPub: "todo"
+  edit: null, diaSel: null, archivoPara: null, pubs: [], filtroPub: "todo", pap: []
 };
 let unsubBase = [];
 const limpiar = l => { l.forEach(f => { try { f(); } catch {} }); l.length = 0; };
@@ -390,7 +398,7 @@ function cambiarModo(cliente) {
 function alEntrar(u) {
   limpiar(unsubBase); limpiar(st.unsubChat); limpiar(st.unsubVer);
   Object.assign(st, { me: u, coach: false, clientes: [], chats: [], invit: [], yo: null, plan: null, sesiones: [], chat: null, pila: [], mensajes: [], chatUid: null,
-    ver: { uid: null, plan: null, sesiones: [], checkins: [], cargado: false }, edit: null, diaSel: null, checkins: [] });
+    ver: { uid: null, plan: null, sesiones: [], checkins: [], pap: [], cargado: false }, edit: null, diaSel: null, checkins: [], pap: [] });
   if (!u) { mostrar("login"); return; }
   st.esCoach = u.email === COACH_EMAIL;
   st.coach = st.esCoach && !modoCliente();
@@ -426,6 +434,8 @@ function alEntrar(u) {
         unsubBase.push(api.onPlan(u.uid, p => { st.plan = p; cambio("plan"); }));
         unsubBase.push(api.onSesiones(u.uid, l => { st.sesiones = l; cambio("sesiones"); }));
         unsubBase.push(api.onCheckins(u.uid, l => { st.checkins = l; cambio("checkins"); }));
+        unsubBase.push(api.onPapelera(u.uid, l => { st.pap = l; cambio("pap"); }));
+        migrarPapeleraLocal();
         if (IR?.ir === "chat" && conChat(st.yo)) st.tab = "chat"; else if (IR?.ir === "rutina") st.tab = "entreno"; else if (IR?.ir === "explorar") st.tab = "explorar";
         IR = null;
         unsubBase.push(api.onChat(u.uid, ch => { st.chat = ch; cambio("chat"); }));
@@ -620,7 +630,7 @@ const vistaActual = () => st.pila.at(-1) || { v: st.tab };
 const DEPS = {
   clientes: ["clientes", "chats", "invit"], chats: ["chats", "clientes"], perfilCoach: ["coach", "clientes", "chats"],
   cliente: ["clientes", "ver", "chats"], plan: [], chat: ["coach", "clientes", "chat", "chats"],
-  entreno: ["plan", "sesiones", "yo", "checkins"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"], explorar: ["pubs", "coach"]
+  entreno: ["plan", "sesiones", "yo", "checkins", "pap"], perfil: ["yo", "sesiones", "coach", "plan", "chat", "checkins"], historial: ["sesiones", "pap"], checkins: ["checkins", "ver", "yo", "clientes"], espera: ["yo", "coach"], explorar: ["pubs", "coach"]
 };
 function nombreVista() {
   if (!st.coach && st.yo && st.yo.estado !== "activo") return st.tab === "explorar" && !st.pila.length ? "explorar" : "espera";
@@ -647,12 +657,13 @@ function sincronizar() {
   }
   const verUid = st.coach && ["cliente", "plan", "checkins"].includes(v.v) ? v.uid : null;
   if (verUid !== st.ver.uid) {
-    limpiar(st.unsubVer); st.ver = { uid: verUid, plan: null, sesiones: [], checkins: [], cargado: false };
+    limpiar(st.unsubVer); st.ver = { uid: verUid, plan: null, sesiones: [], checkins: [], pap: [], cargado: false };
     if (verUid) {
       let a = false, b = false;
       st.unsubVer.push(api.onPlan(verUid, p => { st.ver.plan = p; a = true; st.ver.cargado = a && b; cambio("ver"); }));
       st.unsubVer.push(api.onSesiones(verUid, l => { st.ver.sesiones = l; b = true; st.ver.cargado = a && b; cambio("ver"); }));
       st.unsubVer.push(api.onCheckins(verUid, l => { st.ver.checkins = l; cambio("ver"); }));
+      st.unsubVer.push(api.onPapelera(verUid, l => { st.ver.pap = l; cambio("ver"); }));
     }
   }
 }
@@ -1126,40 +1137,52 @@ async function terminarEntreno() {
   }
 }
 
-/* Papelera: los entrenos borrados (en curso o guardados) se pueden recuperar durante 24 h (en este teléfono) */
+/* Papelera: los entrenos borrados (en curso o guardados) se pueden recuperar durante 24 h, desde cualquier teléfono */
 const PAPELERA_MS = 24 * 3600 * 1000;
-const clavePap = () => "stier-papelera-" + (st.me?.uid || "");
-function leerPap() {
-  let l = []; try { l = JSON.parse(localStorage.getItem(clavePap())) || []; } catch {}
-  const vivos = l.filter(x => Date.now() - x.borrado < PAPELERA_MS);
-  if (vivos.length !== l.length) guardarPap(vivos);
-  return vivos;
+const msDe = t => aFecha(t)?.getTime() || Date.now();
+const vencidos = new Set();
+function papDe(uid) {
+  const l = uid === st.me?.uid ? st.pap : uid === st.ver.uid ? st.ver.pap : [];
+  const vivos = [];
+  for (const x of l) {
+    if (Date.now() - msDe(x.borrado) < PAPELERA_MS) { vivos.push(x); continue; }
+    if (!vencidos.has(x.id)) { vencidos.add(x.id); api.quitarPapelera(uid, x.id).catch(() => {}); }   // ya pasaron las 24 h
+  }
+  return vivos.map(x => { let dat = null; try { dat = JSON.parse(x.json); } catch {} return { ...x, dat }; }).filter(x => x.dat);
 }
-function guardarPap(l) { try { localStorage.setItem(clavePap(), JSON.stringify(l.slice(0, 30))); } catch {} }
-function aPapelera(x) { guardarPap([{ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), borrado: Date.now(), ...x }, ...leerPap()]); }
-const papDe = uid => leerPap().filter(x => x.uid === uid);
+function aPapelera(uid, x) { const { datos, ...resto } = x; return api.aPapelera(uid, { ...resto, json: JSON.stringify(datos) }).catch(e => console.error(e)); }
+// La papelera de la versión anterior vivía en el teléfono: se sube a la cuenta una sola vez
+function migrarPapeleraLocal() {
+  const k = "stier-papelera-" + st.me.uid; let l = [];
+  try { l = JSON.parse(localStorage.getItem(k)) || []; localStorage.removeItem(k); } catch {}
+  for (const x of l) if (Date.now() - x.borrado < PAPELERA_MS)
+    aPapelera(x.uid, { tipo: x.tipo, dia: x.dia ?? null, titulo: x.titulo || "Entreno", datos: x.tipo === "guardado" ? x.sesion : x.borr });
+}
 function btnPapelera(uid, estilo = "") { const n = papDe(uid).length; return n ? `<button class="btn-link papelera-btn" data-acc="papelera" data-uid="${esc(uid)}" style="${estilo}">🗑 Papelera (${n}) · se vacía en 24 h</button>` : ""; }
 function abrirPapelera(uid) {
   const l = papDe(uid);
   if (!l.length) { cerrarHoja(); toast("La papelera está vacía"); render(); return; }
-  const h = abrirHoja(`<h2>Papelera</h2><p class="suave" style="margin-top:-6px">Los entrenos borrados se quedan aquí 24 horas. Después se borran para siempre.</p>
-    <div class="lista">${l.map(x => { const falta = PAPELERA_MS - (Date.now() - x.borrado), hh = Math.max(1, Math.ceil(falta / 3600000));
-      const series = x.tipo === "guardado" ? (x.sesion.series || []).reduce((n, e) => n + (e.s || []).length, 0) : Object.values(x.borr?.ej || {}).reduce((n, f) => n + f.filter(z => z?.ok).length, 0);
-      return `<div class="item pap-item"><div class="txt"><b>${esc(x.titulo || "Entreno")}</b><small>${x.tipo === "guardado" ? diaHumano(x.sesion.fecha) + " · guardado" : "En curso"} · ${series} series · se borra en ${hh} h</small></div>
+  const h = abrirHoja(`<h2>Papelera</h2><p class="suave" style="margin-top:-6px">Los entrenos borrados se quedan aquí 24 horas, en cualquier teléfono. Después se borran para siempre.</p>
+    <div class="lista">${l.map(x => { const falta = PAPELERA_MS - (Date.now() - msDe(x.borrado)), hh = Math.max(1, Math.ceil(falta / 3600000));
+      const series = x.tipo === "guardado" ? (x.dat.series || []).reduce((n, e) => n + (e.s || []).length, 0) : Object.values(x.dat.ej || {}).reduce((n, f) => n + f.filter(z => z?.ok).length, 0);
+      return `<div class="item pap-item"><div class="txt"><b>${esc(x.titulo || "Entreno")}</b><small>${x.tipo === "guardado" ? diaHumano(x.dat.fecha) + " · guardado" : "En curso"} · ${series} series · se borra en ${hh} h</small></div>
         <button class="btn chico" data-rec="${esc(x.id)}">Recuperar</button></div>`; }).join("")}</div>
     <button class="btn sec ancho" data-cerrar style="margin-top:12px">Cerrar</button>`);
   h.onclick = async ev => {
     const b = ev.target.closest("[data-rec]"); if (!b) return;
-    const x = leerPap().find(z => z.id === b.dataset.rec); if (!x) return;
+    const x = papDe(uid).find(z => z.id === b.dataset.rec); if (!x) return;
     if (x.tipo === "curso") {
+      if (st.coach) { toast("Ese entreno estaba en curso: solo el cliente lo puede recuperar desde su app."); return; }
       if (localStorage.getItem(claveBorr(x.dia))) { toast("Ya tienes un entreno en curso de ese día. Termínalo o bórralo primero."); return; }
-      localStorage.setItem(claveBorr(x.dia), JSON.stringify(x.borr));
+      localStorage.setItem(claveBorr(x.dia), JSON.stringify(x.dat));
     } else {
-      const { id, creado, ...datos } = x.sesion;
+      const { id, creado, ...datos } = x.dat;
       b.disabled = true;
-      if (!await intentar(() => api.guardarSesion(x.uid, datos))) { b.disabled = false; return; }
+      if (!await intentar(() => api.guardarSesion(uid, datos))) { b.disabled = false; return; }
     }
-    guardarPap(leerPap().filter(z => z.id !== x.id));
+    b.disabled = true;
+    await api.quitarPapelera(uid, x.id).catch(() => {});
+    if (uid === st.me.uid) st.pap = st.pap.filter(z => z.id !== x.id); else st.ver.pap = st.ver.pap.filter(z => z.id !== x.id);
     toast("Entreno recuperado ✅");
     if (x.tipo === "curso" && !st.coach) { cerrarHoja(); st.diaSel = x.dia; irTab("entreno"); return; }
     if (papDe(uid).length) abrirPapelera(uid); else cerrarHoja();
@@ -1665,9 +1688,10 @@ const ACC = {
   "cancelar-entreno": () => {
     const dia = st.diaSel, copia = localStorage.getItem(claveBorr(dia));
     let borr = null; try { borr = JSON.parse(copia); } catch {}
-    if (borr) aPapelera({ tipo: "curso", uid: st.me.uid, dia, titulo: st.plan?.dias?.[dia]?.titulo || "Entreno", borr });
+    const enPap = borr ? aPapelera(st.me.uid, { tipo: "curso", dia, titulo: st.plan?.dias?.[dia]?.titulo || "Entreno", datos: borr }) : null;
     localStorage.removeItem(claveBorr(dia)); pararDescanso(); render();
-    toast("Entreno a la papelera (24 h)", 6000, { txt: "Deshacer", fn: () => { if (copia) localStorage.setItem(claveBorr(dia), copia); guardarPap(leerPap().filter(z => !(z.tipo === "curso" && z.dia === dia && z.uid === st.me.uid && z.borr?.inicio === borr?.inicio))); st.diaSel = dia; render(); } });
+    toast("Entreno a la papelera (24 h)", 6000, { txt: "Deshacer", fn: async () => { if (copia) localStorage.setItem(claveBorr(dia), copia); st.diaSel = dia; render();
+      const ref = await enPap; if (ref?.id) api.quitarPapelera(st.me.uid, ref.id).catch(() => {}); } });
   },
   "pausa": () => {
     const i = st.diaSel, b = leerBorr(i); if (!b?.inicio) return;
@@ -1690,7 +1714,7 @@ const ACC = {
     const uid = st.coach ? st.ver.uid : st.me.uid, lista = st.coach ? st.ver.sesiones : st.sesiones, ses = lista.find(x => x.id === b.dataset.id);
     const ok = await intentar(() => api.borrarSesion(uid, b.dataset.id));
     if (ok && ses) {
-      const { creado, ...sesion } = ses; aPapelera({ tipo: "guardado", uid, titulo: ses.titulo, sesion: JSON.parse(JSON.stringify(sesion)) });
+      const { creado, ...sesion } = ses; aPapelera(uid, { tipo: "guardado", dia: ses.dia ?? null, titulo: ses.titulo || "Entreno", datos: sesion });
       toast("Entreno en la papelera (24 h)", 6000, { txt: "Ver papelera", fn: () => abrirPapelera(uid) }); render();
     }
   },
