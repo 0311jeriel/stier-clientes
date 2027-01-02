@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 32;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 33;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";

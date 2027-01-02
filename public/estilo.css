@@ -594,3 +594,18 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .pub-media.portada-lect { border: 1.5px solid rgba(110,118,255,.55); }
 .pub-media.portada-lect::after { inset: auto; right: -14px; top: -8px; width: 150px; height: 150px; padding: 0; border-radius: 0; -webkit-mask: none; mask: none;
   background: url(iconos/emblema.png) center / contain no-repeat; opacity: .1; }
+/* Explorar: versión sobria (menos efectos, marca discreta) */
+.pub-media { box-shadow: none; }
+.pub-media::after { padding: 1px; background: linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,.08) 45%, rgba(110,118,255,.45)); }
+.pub-media .rayas { display: none; }
+.pub-media .sello { width: 26px; height: 26px; left: 8px; top: 8px; background-size: 16px; background-color: rgba(0,0,0,.45); border-color: rgba(255,255,255,.12); }
+.pub.fijada { box-shadow: none; border-color: var(--linea); }
+.pub h3 { font-size: 23px; letter-spacing: .4px; background: none; color: var(--txt); -webkit-background-clip: border-box; background-clip: border-box; }
+.pub-meta .tag, .pub-meta .pin { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .2px; text-transform: none; }
+.pub-meta .tag { color: var(--suave); }
+.pub-pie span { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0; }
+.pub-enlace { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0; background: transparent; border-color: var(--linea); }
+.pub-mas { font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: 13.5px; letter-spacing: 0; color: var(--txt); }
+.portada-lect b { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .4px; color: var(--suave); }
+.pub-media.portada-lect { border-color: var(--linea); background: linear-gradient(135deg, #15162a, #0b0b12); }
+.pub.sin-media .pub-cuerpo { border-left: 0; }
