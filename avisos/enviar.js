@@ -13,7 +13,7 @@ const URL_APP = "https://stier-clientes.web.app/";
 const PRUEBA = process.argv.includes("--prueba");   // solo muestra lo que mandaría
 const PING = process.env.PING === "true";            // manda una notificación de prueba a todos
 const HORA = 3600 * 1000;
-const ANIMO = { 1: "😫", 2: "😕", 3: "😐", 4: "🙂", 5: "💪" };
+const ANIMO = { 1: "Muy mal", 2: "Mal", 3: "Normal", 4: "Bien", 5: "Excelente" };
 
 const limpio = s => (s || "").replace(/^\uFEFF/, "").trim();   // Windows a veces añade un BOM a los secretos
 const sa = JSON.parse(limpio(process.env.FIREBASE_SA) || "null");
@@ -24,8 +24,8 @@ const db = admin.firestore();
 const TS = admin.firestore.Timestamp;
 if (!PRUEBA) webpush.setVapidDetails(URL_APP, VAPID_PUBLICA, limpio(process.env.VAPID_PRIVADA));
 
-const resumen = m => m.checkin ? `📋 Check-in: ${m.checkin.peso} lb ${ANIMO[m.checkin.animo] || ""}`.trim()
-  : [m.foto || m.fotos?.length ? "📷 Foto" : "", String(m.texto || "")].filter(Boolean).join(" · ").slice(0, 160);
+const resumen = m => m.checkin ? `Check-in: ${m.checkin.peso} lb${ANIMO[m.checkin.animo] ? " · " + ANIMO[m.checkin.animo] : ""}`
+  : [m.foto || m.fotos?.length ? "Foto" : "", String(m.texto || "")].filter(Boolean).join(" · ").slice(0, 160);
 const primerNombre = n => String(n || "").trim().split(/\s+/)[0] || "Tu cliente";
 
 async function main() {
@@ -45,7 +45,7 @@ async function main() {
   const marcar = clave => enviadosRef.doc(clave).set({ enviado: admin.firestore.FieldValue.serverTimestamp() });
   const avisos = [];   // { clave, para: uid | "*", title, body, url, tag }
 
-  if (PING) avisos.push({ clave: `ping__${ahora.getTime()}`, para: "*", title: "STIER Fitness", body: "¡Las notificaciones funcionan! ✅", url: URL_APP, tag: "ping" });
+  if (PING) avisos.push({ clave: `ping__${ahora.getTime()}`, para: "*", title: "STIER Fitness", body: "¡Las notificaciones funcionan!", url: URL_APP, tag: "ping" });
 
   if (desde) {
     // Chats: lo nuevo desde la última revisión, una notificación por chat (la más reciente)
@@ -58,17 +58,17 @@ async function main() {
         const l = nuevos.filter(m => m.de === de); if (!l.length) continue;
         const u = l[l.length - 1], mas = l.length > 1 ? ` (+${l.length - 1})` : "";
         if (de === "cliente") avisos.push({ clave: `chat__${uid}__${u.id}`, para: coachUid, tag: `chat-${uid}`, url: `${URL_APP}?ir=chat&uid=${uid}`,
-          title: `${u.checkin ? "📋" : "💬"} ${primerNombre(nombre)}${mas}`, body: resumen(u) });
+          title: `${primerNombre(nombre)}${mas}`, body: resumen(u) });
         else avisos.push({ clave: `chat__${uid}__${u.id}`, para: uid, tag: "chat", url: `${URL_APP}?ir=chat`,
-          title: `💬 ${nombreCoach}${mas}`, body: resumen(u) });
+          title: `${nombreCoach}${mas}`, body: resumen(u) });
       }
     }
     // Explorar: publicación nueva → a todos los que tienen avisos (menos el coach)
     const pubs = await db.collection("publicaciones").where("creado", ">", desde).get();
     for (const p of pubs.docs) {
-      const x = p.data(), ic = x.tipo === "video" ? "▶" : x.tipo === "lectura" ? "📄" : "💡";
+      const x = p.data(), ic = x.tipo === "video" ? "Video nuevo" : x.tipo === "lectura" ? "Lectura nueva" : "Tip nuevo";
       avisos.push({ clave: `pub__${p.id}`, para: "*", excepto: coachUid, tag: "explorar", url: `${URL_APP}?ir=explorar`,
-        title: `${ic} Nuevo en Explorar`, body: (x.titulo || x.texto || "Tu coach compartió algo nuevo").slice(0, 120) });
+        title: `${ic} en Explorar`, body: (x.titulo || x.texto || "Tu coach compartió algo nuevo").slice(0, 120) });
     }
     // Rutina nueva o cambiada
     const planes = await db.collection("planes").where("actualizado", ">", desde).get();
@@ -76,7 +76,7 @@ async function main() {
       if (p.id === coachUid) continue;
       const x = p.data();
       avisos.push({ clave: `plan__${p.id}__${x.actualizado.toMillis()}`, para: p.id, tag: "rutina", url: `${URL_APP}?ir=rutina`,
-        title: "📋 Tu coach actualizó tu rutina", body: `${x.nombre || "Tu plan de entreno"} · ${(x.dias || []).length} días. ¡A darle!` });
+        title: "Tu coach actualizó tu rutina", body: `${x.nombre || "Tu plan de entreno"} · ${(x.dias || []).length} días. ¡A darle!` });
     }
   }
 
@@ -85,12 +85,12 @@ async function main() {
     // Cliente nuevo pidiendo acceso → al coach
     if (c.estado === "pendiente" && desde && c.creado && c.creado > desde)
       avisos.push({ clave: `pendiente__${uid}`, para: coachUid, tag: "pendiente", url: `${URL_APP}?ir=clientes`,
-        title: "🔔 Nuevo cliente pidiendo acceso", body: `${c.nombre || c.email}${c.objetivo ? " · " + c.objetivo : ""}` });
+        title: "Nuevo cliente pidiendo acceso", body: `${c.nombre || c.email}${c.objetivo ? " · " + c.objetivo : ""}` });
     // Cliente aprobado → al cliente (la primera vez solo se anotan los que ya estaban activos)
     if (c.estado === "activo" && !(await yaEnviado(`aprobado__${uid}`))) {
       if (!desde) { if (!PRUEBA) await marcar(`aprobado__${uid}`); }
       else avisos.push({ clave: `aprobado__${uid}`, para: uid, tag: "aprobado", url: URL_APP,
-        title: "✅ ¡Ya tienes acceso a STIER!", body: "Tu coach te aprobó. Entra para ver tu perfil y tu rutina." });
+        title: "¡Ya tienes acceso a STIER!", body: "Tu coach te aprobó. Entra para ver tu perfil y tu rutina." });
     }
   }
 
@@ -102,7 +102,7 @@ async function main() {
       const toca = new Date(Date.parse(c.ultimoCheckin + "T00:00:00Z") + 6 * 24 * HORA).toISOString().slice(0, 10);
       if (hoyPR < toca) continue;
       avisos.push({ clave: `recordatorio__${uid}__${c.ultimoCheckin}`, para: uid, tag: "checkin", url: URL_APP,
-        title: "⏰ ¡Te toca tu check-in!", body: "Ya puedes hacerlo. Dile a tu coach tu peso y cómo te sentiste: toma 1 minuto." });
+        title: "¡Te toca tu check-in!", body: "Ya puedes hacerlo. Dile a tu coach tu peso y cómo te sentiste: toma 1 minuto." });
     }
   }
 

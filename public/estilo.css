@@ -655,3 +655,18 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .res-elegir .fila-foto .btn[data-cam="1"] { background: var(--acento); border-color: var(--acento); color: #fff; }
 .res-img .fila-foto { justify-content: center; }
 .res-img .fila-foto .btn { flex: 0 1 auto; white-space: nowrap; }
+/* Íconos de línea (sin emojis) */
+.ic { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; }
+.btn .ic, .btn-link .ic, .chip .ic, .res-tipo .ic, .ck-pill .ic, .crono .ic { vertical-align: -0.16em; margin-right: 2px; }
+.con-ic { display: flex; align-items: flex-start; gap: 7px; }
+.con-ic .ic { margin-top: 2px; color: var(--suave); }
+.nota.con-ic .ic { color: var(--acento); }
+.item .av .ic { color: var(--txt); }
+.av-cam .ic { margin: 0; }
+.espera-ic { color: var(--suave); display: flex; justify-content: center; }
+.res-elegir b .ic { color: var(--suave); }
+.animos button i { display: flex; color: var(--suave); }
+.animos button.on i { color: #fff; }
+.ck-msg span { display: inline-flex; align-items: center; gap: 6px; }
+.ck-msg .cara { width: 18px; height: 18px; }
+.pass button .ic { color: var(--suave); }

@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 39;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 40;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -26,6 +26,32 @@ const vibrar = ms => { try { navigator.vibrate?.(ms); } catch {} };
 const conEnlaces = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.length > 40 ? u.slice(0, 38) + "…" : u}</a>`);
 const iniciales = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0] || "").join("").toUpperCase() || "?";
 const FOTO_OK = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+// Íconos de línea (mismo estilo que la barra de abajo), en vez de emojis
+const ICO_P = {
+  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  gal: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  chat: '<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
+  rutina: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+  editar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  pausa: '<path d="M9 5v14M15 5v14"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  reloj: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
+  campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  pin: '<path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/>',
+  papelera: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  tip: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
+  doc: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  ojo: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  brujula: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  flecha: '<path d="M7 17 17 7M8 7h9v9"/>',
+  x: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>'
+};
+const ico = (n, t = 16) => `<svg class="ic" viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO_P[n] || ""}</svg>`;
+// Caritas del check-in (1 = muy mal … 5 = excelente), dibujadas en línea
+const BOCA = ["", "M8 16.6q4-3.2 8 0", "M8.6 16q3.4-1.5 6.8 0", "M8.6 15.4h6.8", "M8.4 14.4q3.6 2.6 7.2 0", "M7.8 13.8q4.2 4.8 8.4 0z"];
+const cara = (n, t = 24) => `<svg class="cara" viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/><path d="${BOCA[n] || BOCA[3]}"${n === 5 ? ' fill="currentColor"' : ""}/></svg>`;
 const urlOK = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : null;
 const fotoOK = s => (typeof s === "string" && FOTO_OK.test(s)) ? s : null;
 const avatar = (p, cls = "") => fotoOK(p?.foto)
@@ -66,9 +92,9 @@ function segundos(t) {
 const SEMANA = [[1, "L"], [2, "M"], [3, "X"], [4, "J"], [5, "V"], [6, "S"], [0, "D"]];
 const SEMANA_C = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const diasDe = d => (d.semana || []).map(k => SEMANA_C[k]).join(" · ");
-const ANIMOS = [[1, "😫", "Muy mal"], [2, "😕", "Mal"], [3, "😐", "Normal"], [4, "🙂", "Bien"], [5, "💪", "Excelente"]];
+const ANIMOS = [1, 2, 3, 4, 5].map((n, i) => [n, cara(n), ["Muy mal", "Mal", "Normal", "Bien", "Excelente"][i]]);
 const animo = n => ANIMOS.find(a => a[0] === +n) || ANIMOS[2];
-const resumenMsg = m => m.checkin ? `📋 Check-in: ${m.checkin.peso} lb ${animo(m.checkin.animo)[1]}` : m.texto ? m.texto.slice(0, 120) : "📷 Foto";
+const resumenMsg = m => m.checkin ? `Check-in: ${m.checkin.peso} lb · ${animo(m.checkin.animo)[2]}` : m.texto ? m.texto.slice(0, 120) : "Foto";
 const fmtDif = d => d == null || !isFinite(d) ? "" : (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d * 10) / 10) + " lb";
 const OBJETIVOS = { "Ganar músculo": ["#3b3bb0", "#7272f2"], "Perder grasa": ["#b0413b", "#f2a272"], "Recomposición": ["#2f7a6a", "#72f2c8"],
   "Fuerza": ["#7a2f6a", "#f272d6"], "Salud general": ["#2f5f9a", "#72c3f2"], "Rendimiento": ["#7a6a2f", "#f2d672"] };
@@ -348,6 +374,7 @@ const msgError = e => ({
 /* ---------- Pantallas ---------- */
 function mostrar(id) { for (const s of ["cargando", "login", "onboard", "app"]) $(s).hidden = s !== id; }
 function toast(t, ms = 2600, accion = null) {
+  t = String(t).replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, "").trim();
   const el = $("toast"); el.textContent = t; el.hidden = false; el.classList.toggle("con-accion", !!accion);
   if (accion) { const b = document.createElement("button"); b.textContent = accion.txt; b.onclick = () => { el.hidden = true; clearTimeout(toast.t); accion.fn(); }; el.appendChild(b); }
   clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms);
@@ -471,7 +498,7 @@ $("l-olvide").onclick = () => {
     btn.disabled = true;
     try {
       await api.olvide(e);
-      h.innerHTML = `<h2>Revisa tu correo 📬</h2>
+      h.innerHTML = `<h2>Revisa tu correo</h2>
         <p>Si hay una cuenta con <b>${esc(e)}</b>, te llegó un enlace para crear una contraseña nueva.</p>
         <p class="suave">Si no lo ves en unos minutos, busca en <b>Spam</b> o <b>Promociones</b>. Después vuelve aquí y entra con tu contraseña nueva.</p>
         <button class="btn ancho" data-cerrar style="margin-top:8px">Entendido</button>`;
@@ -564,8 +591,8 @@ function mostrarRegistro(conCuenta, previo = {}) {
   const secs = seccionesPerfil(previo);
   const pasos = [...(conCuenta ? [{ t: "Crea tu cuenta", d: "Con esto vas a entrar a la app.", h: `
       <div class="campo"><span class="lbl">Correo <i class="req">*</i></span><input name="email" type="email" autocomplete="email" value="${esc(previo.email || $("l-email").value)}"></div>
-      <div class="campo"><span class="lbl">Contraseña <i class="req">*</i></span><span class="pass"><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres"><button type="button" data-ojo aria-label="Ver contraseña">👁</button></span></div>
-      <div class="campo"><span class="lbl">Repite la contraseña <i class="req">*</i></span><span class="pass"><input name="pass2" type="password" autocomplete="new-password"><button type="button" data-ojo aria-label="Ver contraseña">👁</button></span></div>` }] : []), ...secs];
+      <div class="campo"><span class="lbl">Contraseña <i class="req">*</i></span><span class="pass"><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres"><button type="button" data-ojo aria-label="Ver contraseña">${ico("ojo", 18)}</button></span></div>
+      <div class="campo"><span class="lbl">Repite la contraseña <i class="req">*</i></span><span class="pass"><input name="pass2" type="password" autocomplete="new-password"><button type="button" data-ojo aria-label="Ver contraseña">${ico("ojo", 18)}</button></span></div>` }] : []), ...secs];
   const off = conCuenta ? 1 : 0;
   let paso = 0;
   const f = $("onbFrm");
@@ -728,7 +755,7 @@ function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false, extra 
   return `<div class="perfil" style="--c1:${c1};--c2:${c2}">
     <div class="portada"></div>
     <div class="cabeza">
-      <div class="av-wrap">${avatar(c, "g")}${editable ? `<button class="av-cam" data-acc="foto-perfil" aria-label="Cambiar foto">📷</button>` : ""}</div>
+      <div class="av-wrap">${avatar(c, "g")}${editable ? `<button class="av-cam" data-acc="foto-perfil" aria-label="Cambiar foto">${ico("cam", 15)}</button>` : ""}</div>
       <h2>${esc(c.nombre)}</h2>
       <div class="linea2">${esc(linea)}</div>
       ${c.objetivo ? `<div class="chips"><span class="chip on">${esc(c.objetivo)}</span>${c.plan ? `<span class="chip">${esc(c.plan)}</span>` : ""}</div>` : ""}
@@ -737,7 +764,7 @@ function tarjetaPerfil(c, sesiones, { editable = false, sinStats = false, extra 
     </div>
     ${sinStats ? "" : `<div class="stats">
       <div class="stat"><b>${e.semana}/${e.meta}</b><small>Esta semana</small></div>
-      <div class="stat"><b>${e.racha}</b><small>${e.racha ? "🔥 " : ""}Semanas seguidas</small></div>
+      <div class="stat"><b>${e.racha}</b><small>Semanas seguidas</small></div>
       <div class="stat"><b>${e.total}</b><small>Entrenos</small></div>
     </div>`}
   </div>`;
@@ -748,7 +775,7 @@ function tarjetaSemana(c, sesiones) {
   return `<div class="card"><div class="anillo-fila">
     <div class="anillo" style="--p:${e.pct}"><span>${e.pct}%</span></div>
     <div class="txt"><b>${e.semana} de ${e.meta} entrenos esta semana</b>
-      <small>${falta ? `Te ${falta === 1 ? "falta 1" : "faltan " + falta} para tu meta` : "¡Meta de la semana cumplida! 💪"}</small></div>
+      <small>${falta ? `Te ${falta === 1 ? "falta 1" : "faltan " + falta} para tu meta` : "¡Meta de la semana cumplida!"}</small></div>
   </div></div>`;
 }
 /* Stats del cliente (se abren desde el botón 📊 Stats del perfil) */
@@ -760,7 +787,7 @@ function abrirStats() {
   const h = abrirHoja(`<h2>Stats</h2>
     ${tarjetaSemana(c, st.sesiones)}
     <div class="stats" style="padding:0;grid-template-columns:repeat(2,1fr)">
-      <div class="stat"><b>${e.racha}</b><small>${e.racha ? "🔥 " : ""}Semanas seguidas</small></div>
+      <div class="stat"><b>${e.racha}</b><small>Semanas seguidas</small></div>
       <div class="stat"><b>${e.total}</b><small>Entrenos en total</small></div>
       <div class="stat"><b>${series}</b><small>Series en total</small></div>
       <div class="stat"><b>${horas}</b><small>Entrenando</small></div>
@@ -790,7 +817,7 @@ function listaSesiones(sesiones, max = 8, borrar = false) {
     return `<details class="card" style="padding:12px 14px"><summary style="list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center">
       <div style="flex:1;min-width:0"><b>${esc(s.titulo || "Entreno")}</b><div class="suave" style="font-size:12.5px">${diaHumano(s.fecha)}${s.duracion ? " · " + s.duracion + " min" : ""}</div></div>
       <span class="etq ok">${series} series</span></summary>
-      <div class="sesion-det">${detalleSesion(s)}${s.nota ? `<div>💬 ${esc(s.nota)}</div>` : ""}</div>
+      <div class="sesion-det">${detalleSesion(s)}${s.nota ? `<div class="con-ic">${ico("chat", 13)} ${esc(s.nota)}</div>` : ""}</div>
       ${borrar ? `<button class="btn-link" data-acc="borrar-sesion" data-id="${esc(s.id)}" style="color:var(--mal);padding:8px 0 0">Borrar este entreno</button>` : ""}
     </details>`;
   }).join("");
@@ -811,8 +838,8 @@ function filaCliente(c) {
   const ch = st.chats.find(x => x.id === c.id), sinLeer = ch?.sinLeerCoach || 0;
   const act = c.ultimaActividad ? "Entrenó " + haceCuanto(c.ultimaActividad) : "Aún no registra entrenos";
   return `<button class="item" data-acc="abrir-cliente" data-id="${esc(c.id)}">${avatar(c)}
-    <div class="txt"><b>${esc(c.nombre)}${c.soyYo ? ' <span class="etq">Tú · prueba</span>' : ""}</b><small>${esc([c.objetivo, c.plan ? "📋 " + c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
-    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !conCk(c) ? "" : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">⏰ Check-in</span>` : ""}</div></button>`;
+    <div class="txt"><b>${esc(c.nombre)}${c.soyYo ? ' <span class="etq">Tú · prueba</span>' : ""}</b><small>${esc([c.objetivo, c.plan ? c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
+    <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !conCk(c) ? "" : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">Check-in</span>` : ""}</div></button>`;
 }
 function pintarListaClientes() {
   const q = st.filtro.trim().toLowerCase();
@@ -830,9 +857,9 @@ function pintarListaClientes() {
   h += `<div class="sec-tit">Activos <span class="der suave">${act.length}</span></div>`;
   h += act.length ? `<div class="lista">${act.map(filaCliente).join("")}</div>` : `<div class="vacio"><b>${q ? "Nadie con ese nombre" : "Todavía no tienes clientes activos"}</b>${q ? "" : "Invita a tu primer cliente con su correo."}</div>`;
   if (inv.length) h += `<div class="sec-tit">Invitados (aún sin cuenta)</div><div class="lista">` + inv.map(i => `
-    <div class="item"><span class="av">✉️</span><div class="txt"><b>${esc(i.nombre || i.id)}</b><small>${esc(i.id)}</small></div>
+    <div class="item"><span class="av">${ico("mail", 18)}</span><div class="txt"><b>${esc(i.nombre || i.id)}</b><small>${esc(i.id)}</small></div>
       <button class="btn-link" style="color:var(--mal)" data-acc="quitar-inv" data-id="${esc(i.id)}">Quitar</button></div>`).join("") + `</div>`;
-  if (pausa.length) h += `<div class="sec-tit">⏸ Pausados</div><div class="lista">${pausa.map(filaCliente).join("")}</div>`;
+  if (pausa.length) h += `<div class="sec-tit">Pausados</div><div class="lista">${pausa.map(filaCliente).join("")}</div>`;
   $("lista-cl").innerHTML = h;
 }
 
@@ -849,19 +876,19 @@ function vClienteDet(v) {
       <button class="interr ${conCk(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conCheckins"><span><b>Check-ins</b><small>${conCk(c) ? "Cada 6 días, con recordatorio" : "No ve el check-in"}</small></span><i></i></button>
     </div>
     <div class="fila-btn" style="margin-bottom:12px">
-      ${conChat(c) ? `<button class="btn" data-acc="chat-cliente" data-id="${esc(c.id)}">💬 Chat${sinLeer ? ` (${sinLeer})` : ""}</button>` : ""}
-      <button class="btn sec" data-acc="editar-plan" data-id="${esc(c.id)}">📋 ${plan ? "Editar rutina" : "Crear rutina"}</button>
+      ${conChat(c) ? `<button class="btn" data-acc="chat-cliente" data-id="${esc(c.id)}">${ico("chat")} Chat${sinLeer ? ` (${sinLeer})` : ""}</button>` : ""}
+      <button class="btn sec" data-acc="editar-plan" data-id="${esc(c.id)}">${ico("rutina")} ${plan ? "Editar rutina" : "Crear rutina"}</button>
     </div>
-    <button class="btn sec ancho" data-acc="editar-perfil" data-id="${esc(c.id)}" style="margin:-4px 0 12px">✏️ Editar datos de ${esc((c.nombre || "").split(" ")[0])}</button>
+    <button class="btn sec ancho" data-acc="editar-perfil" data-id="${esc(c.id)}" style="margin:-4px 0 12px">${ico("editar")} Editar datos de ${esc((c.nombre || "").split(" ")[0])}</button>
     ${c.estado !== "activo" ? `<div class="card" style="border-color:var(--aviso)"><b>Estado: ${esc(c.estado)}</b><div class="suave" style="font-size:13px">No puede registrar entrenos ni escribir en el chat.</div></div>` : ""}
     ${tarjetaSemana(c, ses)}
     ${conCk(c) || st.ver.checkins.length ? tarjetaCheckin(st.ver.checkins, false, c.id) : ""}
-    <div class="card"><h3>📋 Rutina<span class="der suave" style="font-weight:600;font-size:12px">${plan?.actualizado ? "Actualizado " + haceCuanto(plan.actualizado) : ""}</span></h3>
+    <div class="card"><h3>Rutina<span class="der suave" style="font-weight:600;font-size:12px">${plan?.actualizado ? "Actualizado " + haceCuanto(plan.actualizado) : ""}</span></h3>
       ${plan?.dias?.length ? plan.dias.map((d, i) => `<div class="record"><span><b style="color:var(--txt)">${d.semana?.length ? esc(diasDe(d)) : "Día " + (i + 1)}</b> · ${esc(d.titulo)}</span><span class="suave">${(d.ejercicios || []).length} ejercicios</span></div>`).join("")
         : `<div class="suave">Todavía no tiene rutina. Toca “Crear rutina”.</div>`}</div>
     <div class="sec-tit">Últimos entrenos</div>${btnPapelera(v.uid, "display:block;margin:0 0 8px")}${listaSesiones(ses, 10, true)}
     ${tarjetaDatos(c)}
-    <div class="fila-btn">${c.estado === "activo" ? `<button class="btn sec" data-acc="pausar" data-id="${esc(c.id)}">⏸ Pausar</button>` : `<button class="btn ok" data-acc="aprobar" data-id="${esc(c.id)}">▶ Activar</button>`}
+    <div class="fila-btn">${c.estado === "activo" ? `<button class="btn sec" data-acc="pausar" data-id="${esc(c.id)}">${ico("pausa")} Pausar</button>` : `<button class="btn ok" data-acc="aprobar" data-id="${esc(c.id)}">${ico("play")} Activar</button>`}
       ${c.soyYo ? "" : `<button class="btn peligro" data-acc="quitar-cliente" data-id="${esc(c.id)}">Quitar cliente</button>`}</div>`;
 }
 
@@ -958,7 +985,7 @@ function vChat(v) {
   if (chatPintado === uid) { pintarMsgs(); ajustarChat(); leer(); return; }
   chatPintado = uid;
   $("vista").innerHTML = `<div class="chat"><div class="msgs" id="msgs"></div>
-    <form class="componer" id="componer"><button type="button" class="ico" data-acc="foto-chat" aria-label="Mandar foto">📷</button>
+    <form class="componer" id="componer"><button type="button" class="ico" data-acc="foto-chat" aria-label="Mandar foto">${ico("cam", 20)}</button>
       <textarea id="txt" rows="1" maxlength="2000" placeholder="Escribe un mensaje…"></textarea>
       <button class="ico enviar" aria-label="Enviar">➤</button></form></div>`;
   const txt = $("txt");
@@ -990,7 +1017,7 @@ function pintarMsgs(abajo = false) {
     if (k !== dia) { dia = k; h += `<div class="dia-sep">${diaHumano(k)}</div>`; }
     const mio = m.de === yo;
     const fotos = [m.foto, ...(Array.isArray(m.fotos) ? m.fotos : [])].map(fotoOK).filter(Boolean);
-    const ck = m.checkin ? `<div class="ck-msg"><small>📋 CHECK-IN SEMANAL</small><b>${esc(m.checkin.peso)} lb</b><span>${animo(m.checkin.animo)[1]} ${animo(m.checkin.animo)[2]}</span>${m.checkin.nota ? `<p>${esc(m.checkin.nota)}</p>` : ""}</div>` : "";
+    const ck = m.checkin ? `<div class="ck-msg"><small>CHECK-IN SEMANAL</small><b>${esc(m.checkin.peso)} lb</b><span>${animo(m.checkin.animo)[1]} ${animo(m.checkin.animo)[2]}</span>${m.checkin.nota ? `<p>${esc(m.checkin.nota)}</p>` : ""}</div>` : "";
     h += `<div class="burb ${mio ? "yo" : "otro"}${m.checkin ? " ck" : ""}" ${mio || st.coach ? `data-acc="msg" data-id="${esc(m.id)}"` : ""}>${ck}${fotos.length ? `<div class="fotos f${fotos.length}">${fotos.map(f => `<img src="${f}" alt="Foto" loading="lazy">`).join("")}</div>` : ""}${m.texto ? conEnlaces(m.texto) : ""}<time>${horaCorta(d)}</time></div>`;
   }
   box.innerHTML = h;
@@ -1011,13 +1038,13 @@ function vPerfilCoach() {
   const sinLeer = st.chats.reduce((n, c) => n + (c.sinLeerCoach || 0), 0);
   const semana = st.clientes.filter(c => c.estado === "activo" && aFecha(c.ultimaActividad) >= lunes()).length;
   $("vista").innerHTML = `<div class="perfil"><div class="portada"></div><div class="cabeza">
-      <div class="av-wrap">${avatarCoach(p, "g")}<button class="av-cam" data-acc="foto-coach" aria-label="Cambiar foto">📷</button></div>
+      <div class="av-wrap">${avatarCoach(p, "g")}<button class="av-cam" data-acc="foto-coach" aria-label="Cambiar foto">${ico("cam", 15)}</button></div>
       <h2>${esc(p.nombre || "Coach")}</h2><div class="linea2">Coach · STIER Fitness</div>
       ${p.bio ? `<p class="bio">${conEnlaces(p.bio)}</p>` : `<p class="bio suave">Escribe una bio para que tus clientes te conozcan.</p>`}</div>
     <div class="stats"><div class="stat"><b>${act}</b><small>Clientes activos</small></div><div class="stat"><b>${semana}</b><small>Entrenaron esta semana</small></div><div class="stat"><b>${sinLeer}</b><small>Mensajes sin leer</small></div></div></div>
-    ${pend ? `<button class="item" data-acc="ir-clientes" style="margin-bottom:12px"><span class="av">🔔</span><div class="txt"><b>${pend} pidiendo acceso</b><small>Toca para aprobar</small></div></button>` : ""}
+    ${pend ? `<button class="item" data-acc="ir-clientes" style="margin-bottom:12px"><span class="av">${ico("campana", 18)}</span><div class="txt"><b>${pend} pidiendo acceso</b><small>Toca para aprobar</small></div></button>` : ""}
     <div class="card"><h3>Mi entreno</h3><div class="suave" style="font-size:13.5px;margin-bottom:12px">Entra en modo cliente para hacer tu propia rutina, registrar tus pesos y ver la app tal como la ven tus clientes.</div>
-      <div class="fila-btn"><button class="btn sec" data-acc="mi-rutina">📋 ${st.miPerfil?.plan ? "Editar mi rutina" : "Crear mi rutina"}</button><button class="btn" data-acc="modo-cliente">Modo cliente</button></div></div>
+      <div class="fila-btn"><button class="btn sec" data-acc="mi-rutina">${ico("rutina")} ${st.miPerfil?.plan ? "Editar mi rutina" : "Crear mi rutina"}</button><button class="btn" data-acc="modo-cliente">Modo cliente</button></div></div>
     ${DEMO ? "" : `<div class="fila-btn"><button class="btn peligro" data-acc="salir">Salir</button></div>`}
     <div class="firma"><img src="iconos/logo-completo.png" alt="STIER Fitness"><span>${esc(st.me.email)} · Versión ${VERSION}</span></div>`;
 }
@@ -1049,8 +1076,8 @@ function vEntreno() {
   const dias = st.plan?.dias || [];
   if (!dias.length) {
     cabecera("Mi rutina", "Tu coach la está preparando");
-    $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}<div class="card vacio"><b>Tu coach está preparando tu rutina 💪</b>Cuando esté lista, aparece aquí día por día con tus ejercicios.<br><br>
-      <button class="btn" data-acc="ir-chat">💬 Escribirle a mi coach</button></div>`;
+    $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}<div class="card vacio"><b>Tu coach está preparando tu rutina</b>Cuando esté lista, aparece aquí día por día con tus ejercicios.<br><br>
+      <button class="btn" data-acc="ir-chat">${ico("chat")} Escribirle a mi coach</button></div>`;
     return;
   }
   if (st.diaSel == null || st.diaSel >= dias.length) st.diaSel = diaSugerido();
@@ -1063,17 +1090,17 @@ function vEntreno() {
   const listas = Object.values(b.ej).reduce((n, l) => n + l.filter(x => x?.ok).length, 0);
   $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}
     <div class="dias">${dias.map((d, k) => `<button class="dia ${k === i ? "on" : ""}" data-acc="dia" data-d="${k}"><small>${d.semana?.length ? esc(diasDe(d)).toUpperCase() : "DÍA " + (k + 1)}${k === diaSugerido() ? " · HOY" : ""}</small><b>${esc(d.titulo)}</b></button>`).join("")}</div>
-    ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b>✅ Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
-    ${b.inicio ? `<div class="crono${b.pausa ? " pausado" : ""}"><button class="crono-t" data-acc="pausa" aria-label="${b.pausa ? "Reanudar" : "Pausar"}"><small>${b.pausa ? "⏸ En pausa" : "⏱ " + esc(dia.titulo)}</small><b id="crono-t">${fmtDur(transcurrido(b))}</b></button>
+    ${hecho ? `<div class="card" style="border-color:rgba(62,207,142,.4)"><b class="con-ic" style="color:var(--ok)">${ico("check")} Ya registraste este día hoy</b><div class="suave" style="font-size:13px">Si entrenas otra vez, se guarda como otro entreno.</div></div>` : ""}
+    ${b.inicio ? `<div class="crono${b.pausa ? " pausado" : ""}"><button class="crono-t" data-acc="pausa" aria-label="${b.pausa ? "Reanudar" : "Pausar"}"><small>${b.pausa ? ico("pausa", 12) + " En pausa" : ico("reloj", 12) + " " + esc(dia.titulo)}</small><b id="crono-t">${fmtDur(transcurrido(b))}</b></button>
         ${b.pausa ? `<button data-acc="pausa" class="reanudar">Reanudar</button>` : `<button data-acc="descanso-manual">Descanso</button>`}<button data-acc="terminar" class="fin">Terminar</button><button data-acc="cancelar-entreno" class="x" aria-label="Borrar entreno"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>`
-      : `<button class="btn ancho empezar" data-acc="empezar">▶ Empezar entreno</button>`}
+      : `<button class="btn ancho empezar" data-acc="empezar">${ico("play")} Empezar entreno</button>`}
     <div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>Progreso de hoy</b><span class="suave" id="prog-txt">${listas}/${total} series</span></div>
       <div class="barra"><i id="prog" style="width:${total ? Math.round(listas / total * 100) : 0}%"></i></div></div>
     ${dia.ejercicios.map((e, j) => {
       const u = ultimaVez(st.sesiones, e.n), filas = b.ej[j] || [];
-      return `<div class="card ej"><h3>${j + 1}. ${esc(e.n)}${urlOK(e.video) ? `<a class="der btn-link" href="${esc(urlOK(e.video))}" target="_blank" rel="noopener noreferrer" style="font-size:13px">▶ Técnica</a>` : ""}</h3>
+      return `<div class="card ej"><h3>${j + 1}. ${esc(e.n)}${urlOK(e.video) ? `<a class="der btn-link" href="${esc(urlOK(e.video))}" target="_blank" rel="noopener noreferrer" style="font-size:13px">${ico("play", 12)} Técnica</a>` : ""}</h3>
         <div class="obj">${e.s} serie${e.s == 1 ? "" : "s"} × ${esc(e.r || "—")} reps${e.d ? " · Descanso " + esc(e.d) : ""}</div>
-        ${e.nota ? `<div class="nota">💡 ${esc(e.nota)}</div>` : ""}
+        ${e.nota ? `<div class="nota con-ic">${ico("tip", 14)} ${esc(e.nota)}</div>` : ""}
         ${u ? `<div class="ultima">Última vez: ${fmtNum(u.p)} lb × ${u.r ?? "—"} (${diaHumano(u.fecha).toLowerCase()})</div>` : ""}
         <div class="serie-cab"><span>#</span><span>Peso (lb)</span><span>Reps</span><span>✓</span></div>
         ${Array.from({ length: +e.s || 1 }, (_, k) => { const x = filas[k] || {};
@@ -1158,7 +1185,7 @@ function migrarPapeleraLocal() {
   for (const x of l) if (Date.now() - x.borrado < PAPELERA_MS)
     aPapelera(x.uid, { tipo: x.tipo, dia: x.dia ?? null, titulo: x.titulo || "Entreno", datos: x.tipo === "guardado" ? x.sesion : x.borr });
 }
-function btnPapelera(uid, estilo = "") { const n = papDe(uid).length; return n ? `<button class="btn-link papelera-btn" data-acc="papelera" data-uid="${esc(uid)}" style="${estilo}">🗑 Papelera (${n}) · se vacía en 24 h</button>` : ""; }
+function btnPapelera(uid, estilo = "") { const n = papDe(uid).length; return n ? `<button class="btn-link papelera-btn" data-acc="papelera" data-uid="${esc(uid)}" style="${estilo}">${ico("papelera", 13)} Papelera (${n}) · se vacía en 24 h</button>` : ""; }
 function abrirPapelera(uid) {
   const l = papDe(uid);
   if (!l.length) { cerrarHoja(); toast("La papelera está vacía"); render(); return; }
@@ -1265,8 +1292,8 @@ async function tarjetaEntreno(x, foto = null) {
   return cv;
 }
 async function mostrarResumen(x) {
-  const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado! 💪</h2>
-    <div class="res-tipo"><button data-t="normal" class="on">Normal</button><button data-t="foto">📷 Con foto</button></div>
+  const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado!</h2>
+    <div class="res-tipo"><button data-t="normal" class="on">Normal</button><button data-t="foto">${ico("cam", 15)} Con foto</button></div>
     <div class="res-img"><div class="spin"></div></div>
     <p class="suave" id="res-txt">Súbelo a tu historia y etiqueta a <b>@stier_fitness</b>.</p>
     <div class="fila-btn"><button class="btn" data-r="compartir" disabled>Compartir</button><button class="btn sec" data-r="guardar" disabled>Guardar imagen</button></div>
@@ -1278,8 +1305,8 @@ async function mostrarResumen(x) {
   const ponerTipo = t => { tipo = t; h.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t)); };
   const mostrar = t => {
     ponerTipo(t); const b = blobs[t];
-    img.innerHTML = b ? `<img src="${URL.createObjectURL(b)}" alt="Resumen del entreno">${t === "foto" ? botonesFoto("📷 Tirar otra", "🖼 Galería") : ""}`
-      : `<div class="res-elegir"><b>📷</b>Tírate una foto del pump<small>ahora mismo o escoge una de tu galería</small>${botonesFoto()}</div>`;
+    img.innerHTML = b ? `<img src="${URL.createObjectURL(b)}" alt="Resumen del entreno">${t === "foto" ? botonesFoto("Tirar otra", "Galería") : ""}`
+      : `<div class="res-elegir"><b>${ico("cam", 36)}</b>Tírate una foto del pump<small>ahora mismo o escoge una de tu galería</small>${botonesFoto()}</div>`;
     txt.hidden = !b; botones(!!b);
   };
   const crear = async (t, foto) => {
@@ -1361,13 +1388,13 @@ function tarjetaCheckin(lista, propio, uid) {
   const dif = u && lista[1] ? num(u.peso) - num(lista[1].peso) : null;
   const ver = lista.length ? `<button class="btn-link" data-acc="checkins" ${uid ? `data-id="${esc(uid)}"` : ""} style="padding:0">Ver todos (${lista.length}) ›</button>` : "";
   const fin = hecho ? proxCheckin(u.fecha).getTime() : 0;
-  const esquina = hecho ? `<span class="ck-pill" title="Próximo check-in: ${DIAS[new Date(fin).getDay()]} ${new Date(fin).getDate()} de ${MESES[new Date(fin).getMonth()]}">⏱ <b data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</b></span>`
-    : propio ? `<button class="ck-pill toca" data-acc="hacer-checkin">${u ? "⏰ Hacer check-in" : "＋ Primer check-in"}</button>` : "";
+  const esquina = hecho ? `<span class="ck-pill" title="Próximo check-in: ${DIAS[new Date(fin).getDay()]} ${new Date(fin).getDate()} de ${MESES[new Date(fin).getMonth()]}">${ico("reloj", 12)} <b data-cuenta="${fin}">${fmtCuenta(fin - Date.now())}</b></span>`
+    : propio ? `<button class="ck-pill toca" data-acc="hacer-checkin">${u ? "Hacer check-in" : "＋ Primer check-in"}</button>` : "";
   return `<div class="card ck-card"><h3>Check-in${esquina}</h3>
     ${u ? `<div class="ck-ult"><div><small>Último · ${diaHumano(u.fecha).toLowerCase()}</small><b>${esc(u.peso)} lb</b>${dif != null ? `<span class="dif ${dif < 0 ? "baja" : dif > 0 ? "sube" : ""}">${fmtDif(dif)}</span>` : ""}</div><span class="emo" title="${animo(u.animo)[2]}">${animo(u.animo)[1]}</span></div>`
       : `<div class="suave" style="font-size:13.5px">${propio ? "Cada semana dile a tu coach cómo vas: tu peso, cómo te sientes y fotos si quieres." : "Todavía no ha hecho ningún check-in."}</div>`}
     ${ver ? `<div style="margin-top:8px">${ver}</div>` : ""}
-    ${hecho || propio ? "" : u ? `<div class="ck-toca">⏰ Ya le toca su check-in</div>` : ""}
+    ${hecho || propio ? "" : u ? `<div class="ck-toca">Ya le toca su check-in</div>` : ""}
   </div>`;
 }
 function vCheckins(v) {
@@ -1440,18 +1467,18 @@ function vEspera() {
   const c = st.yo, rech = c.estado === "rechazado", pausa = c.estado === "pausado";
   cabecera("");
   $("vista").innerHTML = `<div class="card vacio" style="padding:22px 14px">
-      <div style="font-size:40px">${rech ? "🙏" : pausa ? "⏸" : "⏳"}</div>
+      <div class="espera-ic">${ico(rech ? "x" : pausa ? "pausa" : "reloj", 40)}</div>
       <b>${rech ? "Tu solicitud no fue aprobada" : pausa ? "Tu cuenta está en pausa" : "Tu coach está revisando tu solicitud"}</b>
       ${rech ? "Si crees que es un error, escríbele a tu coach por Instagram." : pausa ? "Cuando tu coach la active, vuelves a ver tu plan y tu chat." : "Ya le llegó tu información. Apenas te apruebe, aquí mismo vas a ver tu rutina y tu chat."}
     </div>
-    ${st.pubs.length ? `<button class="item" data-acc="ir-explorar" style="margin-bottom:12px"><span class="av">🧭</span><div class="txt"><b>Mientras tanto, mira Explorar</b><small>Videos, lecturas y tips de tu coach</small></div><span class="ir">›</span></button>` : ""}
+    ${st.pubs.length ? `<button class="item" data-acc="ir-explorar" style="margin-bottom:12px"><span class="av">${ico("brujula", 18)}</span><div class="txt"><b>Mientras tanto, mira Explorar</b><small>Videos, lecturas y tips de tu coach</small></div><span class="ir">›</span></button>` : ""}
     ${tarjetaPerfil(c, [], { editable: true })}
     ${tarjetaDatos(c)}
-    <div class="fila-btn"><button class="btn sec" data-acc="editar-perfil">✏️ Editar perfil</button><button class="btn peligro" data-acc="salir">Salir</button></div>`;
+    <div class="fila-btn"><button class="btn sec" data-acc="editar-perfil">${ico("editar")} Editar perfil</button><button class="btn peligro" data-acc="salir">Salir</button></div>`;
 }
 
 /* ---------- EXPLORAR: videos, lecturas y notas del coach (para todos) ---------- */
-const TIPOS_PUB = { video: ["▶", "Video"], lectura: ["📄", "Lectura"], nota: ["💡", "Tip"] };
+const TIPOS_PUB = { video: [ico("play", 14), "Video"], lectura: [ico("doc", 14), "Lectura"], nota: [ico("tip", 14), "Tip"] };
 const VISTO_KEY = () => "stier-explorar-visto-" + (st.me?.uid || "");
 const pubsNuevas = () => { let v = 0; try { v = +localStorage.getItem(VISTO_KEY()) || 0; } catch {} if (!v) return 0; return st.pubs.filter(p => (aFecha(p.creado)?.getTime() || 0) > v).length; };
 function marcarVisto() { try { localStorage.setItem(VISTO_KEY(), String(Date.now())); } catch {} }
@@ -1473,9 +1500,9 @@ function tarjetaPub(p) {
   const co = st.perfilCoach || {}, url = urlOK(p.url), yt = idYoutube(url), img = fotoOK(p.imagen), [ic, nom] = TIPOS_PUB[p.tipo] || TIPOS_PUB.nota;
   let media = "";
   if (yt) media = `<button class="pub-media video" data-acc="ver-video" data-yt="${esc(yt)}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')" aria-label="Ver video"><span class="play"></span></button>`;
-  else if (img && url) media = `<a class="pub-media foto-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${img}" alt="" loading="lazy">${p.tipo === "video" ? `<span class="play"></span>` : ""}<span class="ir-a">${esc(fuente(url))} ↗</span></a>`;
+  else if (img && url) media = `<a class="pub-media foto-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${img}" alt="" loading="lazy">${p.tipo === "video" ? `<span class="play"></span>` : ""}<span class="ir-a">${esc(fuente(url))} ${ico("flecha", 12)}</span></a>`;
   else if (img) media = `<div class="pub-media"><img src="${img}" alt="" loading="lazy"></div>`;
-  else if (p.tipo === "lectura" && url) media = `<a class="pub-media portada-lect" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">📄</span><b>${esc(fuente(url))}</b></a>`;
+  else if (p.tipo === "lectura" && url) media = `<a class="pub-media portada-lect" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">${ico("doc", 26)}</span><b>${esc(fuente(url))}</b></a>`;
   if (media && !media.includes("portada-lect")) media = media.replace(/<\/(button|a|div)>$/, '<span class="sello"></span><i class="rayas"></i></$1>');   // toque de marca
   const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></a>` : "";
   return `<article class="pub t-${esc(p.tipo || "nota")}${p.fijada ? " fijada" : ""}${media ? "" : " sin-media"}">
@@ -1551,7 +1578,7 @@ function pedirFotos(camara, multiple = false) {
     inp.onchange = () => res([...inp.files]); inp.click();
   });
 }
-const botonesFoto = (txtCam = "📷 Tomar foto", txtGal = "🖼 Galería") => `<div class="fila-foto"><button type="button" class="btn sec chico" data-cam="1">${txtCam}</button><button type="button" class="btn sec chico" data-cam="0">${txtGal}</button></div>`;
+const botonesFoto = (txtCam = "Tomar foto", txtGal = "Galería") => `<div class="fila-foto"><button type="button" class="btn sec chico" data-cam="1">${ico("cam")} ${txtCam}</button><button type="button" class="btn sec chico" data-cam="0">${ico("gal")} ${txtGal}</button></div>`;
 function achicar(file, max, calidad) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -1668,9 +1695,9 @@ const ACC = {
   "menu-pub": b => {
     const p = st.pubs.find(x => x.id === b.dataset.id); if (!p) return;
     const h = abrirHoja(`<h2>${esc(p.titulo || "Publicación")}</h2><div class="lista menu-hoja">
-      <button class="item" data-m="fijar"><span class="av">📌</span><div class="txt"><b>${p.fijada ? "Desfijar" : "Fijar arriba"}</b></div></button>
-      <button class="item" data-m="editar"><span class="av">✏️</span><div class="txt"><b>Editar</b></div></button>
-      <button class="item" data-m="borrar"><span class="av">🗑</span><div class="txt"><b style="color:var(--mal)">Borrar</b></div></button></div>`);
+      <button class="item" data-m="fijar"><span class="av">${ico("pin", 18)}</span><div class="txt"><b>${p.fijada ? "Desfijar" : "Fijar arriba"}</b></div></button>
+      <button class="item" data-m="editar"><span class="av">${ico("editar", 18)}</span><div class="txt"><b>Editar</b></div></button>
+      <button class="item" data-m="borrar"><span class="av" style="color:var(--mal)">${ico("papelera", 18)}</span><div class="txt"><b style="color:var(--mal)">Borrar</b></div></button></div>`);
     h.onclick = ev => { const x = ev.target.closest("[data-m]"); if (!x) return; h.onclick = null; cerrarHoja();
       ACC[{ fijar: "fijar-pub", editar: "editar-pub", borrar: "borrar-pub" }[x.dataset.m]]({ dataset: { id: p.id } }); };
   },
@@ -1738,7 +1765,7 @@ const ACC = {
   "ed-sem": b => { const d = st.edit.plan.dias[+b.dataset.d], k = +b.dataset.k; d.semana = (d.semana || []).includes(k) ? d.semana.filter(x => x !== k) : [...(d.semana || []), k]; st.edit.sucio = true; render(); },
   "plantilla": () => {
     const h = abrirHoja(`<h2>Usar plantilla</h2><p class="suave" style="margin-top:-6px">Reemplaza lo que hay en el editor. Después la ajustas a este cliente.</p>
-      <div class="lista">${Object.keys(PLANTILLAS).map(k => `<button class="item" data-pl="${esc(k)}"><span class="av">📋</span><div class="txt"><b>${esc(k)}</b><small>${PLANTILLAS[k].dias.map(d => d.titulo).join(" · ")}</small></div></button>`).join("")}</div>`);
+      <div class="lista">${Object.keys(PLANTILLAS).map(k => `<button class="item" data-pl="${esc(k)}"><span class="av">${ico("rutina", 18)}</span><div class="txt"><b>${esc(k)}</b><small>${PLANTILLAS[k].dias.map(d => d.titulo).join(" · ")}</small></div></button>`).join("")}</div>`);
     h.onclick = ev => { const x = ev.target.closest("[data-pl]"); if (!x) return; h.onclick = null; cerrarHoja();
       st.edit.plan = structuredClone(PLANTILLAS[x.dataset.pl]); st.edit.sucio = true; render(); };
   },
@@ -1780,7 +1807,7 @@ async function pintarCampana() {
   c.classList.toggle("falta", !on && !DEMO && soportaAvisos() && Notification.permission !== "denied");
 }
 function abrirAvisos() {
-  const h = abrirHoja(`<h2>🔔 Notificaciones</h2>${tarjetaAvisos(true)}<button class="btn-link ancho" data-cerrar style="margin-top:8px">Cerrar</button>`);
+  const h = abrirHoja(`<h2>Notificaciones</h2>${tarjetaAvisos(true)}<button class="btn-link ancho" data-cerrar style="margin-top:8px">Cerrar</button>`);
   h.onclick = ev => { const b = ev.target.closest("#av-btn"); if (b) alternarAvisos(b).then(pintarCampana); };
   pintarAvisos();
 }
@@ -1789,7 +1816,7 @@ function tarjetaAvisos(suelto) {
     ? "Te avisamos cuando un cliente te escribe, hace su check-in o pide acceso."
     : "Te avisamos cuando tu coach te escribe o te cambia la rutina, y cuando te toca el check-in."}</div>
     <button class="btn ancho" id="av-btn">…</button>`;
-  return `<div class="card"><h3>🔔 Notificaciones</h3><div class="suave" id="av-msg" style="font-size:13.5px;margin-bottom:10px">${st.coach
+  return `<div class="card"><h3>Notificaciones</h3><div class="suave" id="av-msg" style="font-size:13.5px;margin-bottom:10px">${st.coach
     ? "Te avisamos cuando un cliente te escribe, hace su check-in o pide acceso."
     : "Te avisamos cuando tu coach te escribe o te cambia la rutina, y te recordamos el check-in."}</div>
     <button class="btn sec ancho" id="av-btn" data-acc="avisos">…</button></div>`;
@@ -1797,7 +1824,7 @@ function tarjetaAvisos(suelto) {
 async function pintarAvisos() {
   const b = $("av-btn"), m = $("av-msg"); if (!b) return;
   b.disabled = false;
-  if (DEMO) { b.textContent = "🔕 Activar notificaciones"; b.dataset.on = ""; return; }
+  if (DEMO) { b.textContent = "Activar notificaciones"; b.dataset.on = ""; return; }
   if (!soportaAvisos()) {
     b.disabled = true; b.textContent = "No disponibles en este navegador";
     if (enIOS) m.textContent = !instalada() ? "En iPhone primero añade la app a la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio) y ábrela desde ahí." : "Necesitas iOS 16.4 o más nuevo.";
@@ -1810,7 +1837,7 @@ async function pintarAvisos() {
   }
   const sub = Notification.permission === "granted" ? await miSuscripcion() : null;
   if (!$("av-btn")) return;
-  b.textContent = sub ? "🔔 Activadas · toca para apagar" : "🔕 Activar notificaciones";
+  b.textContent = sub ? "Activadas · toca para apagar" : "Activar notificaciones";
   b.classList.toggle("on", !!sub); b.dataset.on = sub ? "1" : "";
 }
 async function alternarAvisos(b) {
