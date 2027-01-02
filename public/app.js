@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 34;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 35;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1398,17 +1398,17 @@ function tarjetaPub(p) {
   else if (img) media = `<div class="pub-media"><img src="${img}" alt="" loading="lazy"></div>`;
   else if (p.tipo === "lectura" && url) media = `<a class="pub-media portada-lect" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">📄</span><b>${esc(fuente(url))}</b></a>`;
   if (media && !media.includes("portada-lect")) media = media.replace(/<\/(button|a|div)>$/, '<span class="sello"></span><i class="rayas"></i></$1>');   // toque de marca
-  const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "▶ Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<i>↗</i></a>` : "";
+  const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></a>` : "";
   return `<article class="pub t-${esc(p.tipo || "nota")}${p.fijada ? " fijada" : ""}${media ? "" : " sin-media"}">
     <div class="pub-cabeza">
-      <div class="pub-meta"><span class="tag">${ic} ${nom}</span>${p.fijada ? `<span class="pin">📌 Fijada</span>` : ""}<span class="fecha">${fechaPub(p.creado)}</span>
+      <div class="pub-meta"><span class="tag"><i class="pt"></i>${nom}</span>${p.fijada ? `<span class="pin"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>Fijada</span>` : ""}<span class="fecha">${fechaPub(p.creado)}</span>
         ${st.coach ? `<button class="pub-menu" data-acc="menu-pub" data-id="${esc(p.id)}" aria-label="Opciones">⋯</button>` : ""}</div>
       ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ""}
     </div>
     ${media}
     <div class="pub-cuerpo">
       ${p.texto ? `<p class="pub-txt corto">${conEnlaces(p.texto)}</p><button class="pub-mas" data-acc="mas-pub" hidden>Ver más</button>` : ""}
-      <div class="pub-pie">${avatarCoach(co, "p")}<span>${esc(co.nombre || "Coach")}</span>${enlace}</div>
+      <div class="pub-pie">${avatarCoach(co, "p")}<span class="autor"><b>${esc(co.nombre || "Coach")}</b><small>Coach · STIER</small></span>${enlace}</div>
     </div>
   </article>`;
 }
