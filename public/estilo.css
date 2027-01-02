@@ -526,31 +526,36 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .res-elegir small { color: var(--suave); font-weight: 500; font-size: 13px; }
 
 /* ---------- Explorar: publicaciones del coach ---------- */
-.pub { background: var(--card); border: 1px solid var(--linea); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
-.pub.fijada { border-color: rgba(88,99,251,.45); }
-.pub header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.pub header b { display: block; font-size: 14px; }
-.pub header small { color: var(--suave); font-size: 12px; }
-.pub .pin { margin-left: auto; font-size: 11.5px; color: var(--acento2); font-weight: 700; }
-.pub h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; line-height: 1.25; }
-.pub-txt { margin: 0; font-size: 14.5px; line-height: 1.5; color: #d6d6de; white-space: pre-line; overflow-wrap: anywhere; }
-.pub-txt.corto { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.pub.abierta .pub-txt.corto { display: block; }
-.pub .mas { padding: 4px 0 0; font-size: 13.5px; }
-.pub-media { display: block; width: 100%; margin-top: 12px; border-radius: 14px; overflow: hidden; background: #0a0a0d; border: 1px solid var(--linea); padding: 0; }
-.pub-media img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+.pub { background: var(--card); border: 1px solid var(--linea); border-radius: 20px; margin-bottom: 14px; overflow: hidden; }
+.pub.fijada { border-color: rgba(88,99,251,.5); box-shadow: 0 0 0 1px rgba(88,99,251,.15) inset; }
+.pub-media { display: block; width: 100%; background: #0a0a0d; border: 0; padding: 0; border-bottom: 1px solid var(--linea); }
+.pub-media img { display: block; width: 100%; max-height: 460px; object-fit: cover; }
 .pub-media.video { position: relative; aspect-ratio: 16 / 9; background-size: cover; background-position: center; cursor: pointer; }
+.pub-media.video::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
 .pub-media.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.pub-media .play { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(88,99,251,.92); box-shadow: 0 6px 24px rgba(0,0,0,.5); }
-.pub-media .play::after { content: ""; position: absolute; left: 25px; top: 19px; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
-.pub-enlace { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 11px 12px; border-radius: 14px; background: var(--card2); border: 1px solid var(--linea); color: var(--txt); text-decoration: none; }
-.pub-enlace .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(88,99,251,.16); color: var(--acento2); font-size: 16px; flex: none; }
-.pub-enlace b { display: block; font-size: 14px; }
-.pub-enlace small { color: var(--suave); font-size: 12px; }
-.pub-enlace i { margin-left: auto; font-style: normal; color: var(--suave); font-size: 20px; }
-.pub-acc { display: flex; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linea); }
-.pub-acc button { flex: 1; background: none; border: 1px solid var(--linea); border-radius: 10px; color: var(--suave); font: 600 12.5px Barlow, system-ui, sans-serif; padding: 7px 4px; }
-.pub-acc button.mal { color: var(--mal); border-color: rgba(255,93,108,.35); }
+.pub-media .play { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,255,255,.16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1.5px solid rgba(255,255,255,.55); }
+.pub-media .play::after { content: ""; position: absolute; left: 23px; top: 17px; border-left: 18px solid #fff; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+.portada-lect { position: relative; height: 128px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px 16px; text-decoration: none; color: #fff;
+  background: radial-gradient(120% 140% at 100% 0%, rgba(88,99,251,.55), rgba(88,99,251,0) 60%), linear-gradient(135deg, #15162a, #0b0b12); }
+.portada-lect::after { content: ""; position: absolute; right: -14px; top: -8px; width: 150px; height: 150px; background: url(iconos/icono-512.png) center / contain no-repeat; opacity: .08; }
+.portada-lect .ic { font-size: 26px; }
+.portada-lect b { font: 600 12.5px Barlow, system-ui, sans-serif; letter-spacing: .6px; color: var(--acento2); text-transform: uppercase; }
+.pub-cuerpo { padding: 13px 15px 14px; }
+.pub.sin-media .pub-cuerpo { border-left: 3px solid var(--acento); }
+.pub-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12px; color: var(--suave); }
+.pub-meta .tag { font-weight: 700; color: var(--acento2); letter-spacing: .3px; }
+.pub-meta .pin { color: var(--txt); font-weight: 600; }
+.pub-meta .fecha { margin-left: auto; }
+.pub-menu { background: none; border: 0; color: var(--suave); font-size: 20px; line-height: 1; padding: 0 0 0 6px; margin-right: -4px; }
+.pub h3 { margin: 0 0 5px; font-size: 17.5px; font-weight: 800; line-height: 1.25; letter-spacing: -.1px; }
+.pub-txt { margin: 0; font-size: 14.5px; line-height: 1.5; color: #c9c9d3; white-space: pre-line; overflow-wrap: anywhere; }
+.pub-txt.corto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pub.abierta .pub-txt.corto { display: block; -webkit-line-clamp: unset; }
+.pub-mas { background: none; border: 0; padding: 3px 0 0; color: var(--txt); font: 700 13.5px Barlow, system-ui, sans-serif; }
+.pub-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 600; color: #d6d6de; }
+.pub-pie .av.p { width: 24px; height: 24px; font-size: 10px; }
+.pub-enlace { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(88,99,251,.14); border: 1px solid rgba(88,99,251,.35); color: var(--txt); text-decoration: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.pub-enlace i { font-style: normal; color: var(--acento2); }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; border: 1px solid var(--linea); background: var(--card2); color: var(--suave); border-radius: 12px; padding: 9px 4px; font: 600 13.5px Barlow, system-ui, sans-serif; }
 .seg button.on { background: var(--acento); border-color: var(--acento); color: #fff; }

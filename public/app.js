@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 27;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 28;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1392,17 +1392,20 @@ function fechaPub(t) {
 }
 function tarjetaPub(p) {
   const co = st.perfilCoach || {}, url = urlOK(p.url), yt = idYoutube(url), img = fotoOK(p.imagen), [ic, nom] = TIPOS_PUB[p.tipo] || TIPOS_PUB.nota;
-  const largo = (p.texto || "").length > 260;
   let media = "";
   if (yt) media = `<button class="pub-media video" data-acc="ver-video" data-yt="${esc(yt)}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')" aria-label="Ver video"><span class="play"></span></button>`;
   else if (img) media = `<div class="pub-media"><img src="${img}" alt="" loading="lazy"></div>`;
-  const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">${p.tipo === "video" ? "▶" : "↗"}</span><span><b>${p.tipo === "video" ? "Ver video en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}</b><small>${esc(dominio(url))}</small></span><i>›</i></a>` : "";
-  return `<article class="pub${p.fijada ? " fijada" : ""}">
-    <header>${avatarCoach(co, "p")}<div><b>${esc(co.nombre || "Coach")}</b><small>${fechaPub(p.creado)} · ${ic} ${nom}</small></div>${p.fijada ? `<span class="pin">📌 Fijada</span>` : ""}</header>
-    ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ""}
-    ${p.texto ? `<p class="pub-txt${largo ? " corto" : ""}">${conEnlaces(p.texto)}</p>${largo ? `<button class="btn-link mas" data-acc="mas-pub">Ver más</button>` : ""}` : ""}
-    ${media}${enlace}
-    ${st.coach ? `<div class="pub-acc"><button data-acc="fijar-pub" data-id="${esc(p.id)}">${p.fijada ? "Desfijar" : "📌 Fijar"}</button><button data-acc="editar-pub" data-id="${esc(p.id)}">✏️ Editar</button><button class="mal" data-acc="borrar-pub" data-id="${esc(p.id)}">Borrar</button></div>` : ""}
+  else if (p.tipo === "lectura" && url) media = `<a class="pub-media portada-lect" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">📄</span><b>${esc(fuente(url))}</b></a>`;
+  const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "▶ Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<i>↗</i></a>` : "";
+  return `<article class="pub t-${esc(p.tipo || "nota")}${p.fijada ? " fijada" : ""}${media ? "" : " sin-media"}">
+    ${media}
+    <div class="pub-cuerpo">
+      <div class="pub-meta"><span class="tag">${ic} ${nom}</span>${p.fijada ? `<span class="pin">📌 Fijada</span>` : ""}<span class="fecha">${fechaPub(p.creado)}</span>
+        ${st.coach ? `<button class="pub-menu" data-acc="menu-pub" data-id="${esc(p.id)}" aria-label="Opciones">⋯</button>` : ""}</div>
+      ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ""}
+      ${p.texto ? `<p class="pub-txt corto">${conEnlaces(p.texto)}</p><button class="pub-mas" data-acc="mas-pub" hidden>Ver más</button>` : ""}
+      <div class="pub-pie">${avatarCoach(co, "p")}<span>${esc(co.nombre || "Coach")}</span>${enlace}</div>
+    </div>
   </article>`;
 }
 function vExplorar() {
@@ -1413,6 +1416,7 @@ function vExplorar() {
   $("vista").innerHTML = `${st.coach ? `<button class="btn ancho" data-acc="nueva-pub" style="margin-bottom:12px">+ Publicar</button>` : ""}
     ${chips.length > 2 ? `<div class="chips izq" style="margin-bottom:12px">${chips.map(([k, n]) => `<button class="chip ${f === k ? "on" : ""}" data-acc="filtro-pub" data-f="${k}">${n}</button>`).join("")}</div>` : ""}
     ${l.length ? l.map(tarjetaPub).join("") : `<div class="card vacio"><b>${st.coach ? "Todavía no has publicado nada" : "Pronto hay contenido aquí"}</b>${st.coach ? "Comparte tus videos, artículos o estudios que recomiendes y tips. Lo ve todo el que tenga cuenta, aunque no sea cliente." : "Tu coach va a compartir videos, lecturas y tips."}</div>`}`;
+  requestAnimationFrame(() => document.querySelectorAll(".pub-txt.corto").forEach(el => { if (el.scrollHeight > el.clientHeight + 2) el.nextElementSibling.hidden = false; }));
   if (!st.coach) { marcarVisto(); pintarTabs(); }
 }
 function editarPub(p) {
@@ -1569,7 +1573,16 @@ const ACC = {
   "fijar-pub": b => { const p = st.pubs.find(x => x.id === b.dataset.id); if (p) intentar(() => api.guardarPublicacion(p.id, { fijada: !p.fijada }), p.fijada ? "Ya no está fijada" : "Fijada arriba 📌"); },
   "filtro-pub": b => { st.filtroPub = b.dataset.f; render(); },
   "ver-video": b => { const id = b.dataset.yt; b.outerHTML = `<div class="pub-media video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; },
-  "mas-pub": b => { b.closest(".pub").classList.add("abierta"); b.remove(); },
+  "mas-pub": b => { const a = b.closest(".pub").classList.toggle("abierta"); b.textContent = a ? "Ver menos" : "Ver más"; },
+  "menu-pub": b => {
+    const p = st.pubs.find(x => x.id === b.dataset.id); if (!p) return;
+    const h = abrirHoja(`<h2>${esc(p.titulo || "Publicación")}</h2><div class="lista menu-hoja">
+      <button class="item" data-m="fijar"><span class="av">📌</span><div class="txt"><b>${p.fijada ? "Desfijar" : "Fijar arriba"}</b></div></button>
+      <button class="item" data-m="editar"><span class="av">✏️</span><div class="txt"><b>Editar</b></div></button>
+      <button class="item" data-m="borrar"><span class="av">🗑</span><div class="txt"><b style="color:var(--mal)">Borrar</b></div></button></div>`);
+    h.onclick = ev => { const x = ev.target.closest("[data-m]"); if (!x) return; h.onclick = null; cerrarHoja();
+      ACC[{ fijar: "fijar-pub", editar: "editar-pub", borrar: "borrar-pub" }[x.dataset.m]]({ dataset: { id: p.id } }); };
+  },
   "modo-cliente": () => cambiarModo(true),
   "modo-coach": () => cambiarModo(false),
   "mi-rutina": async () => {
