@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 28;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 29;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1394,6 +1394,7 @@ function tarjetaPub(p) {
   const co = st.perfilCoach || {}, url = urlOK(p.url), yt = idYoutube(url), img = fotoOK(p.imagen), [ic, nom] = TIPOS_PUB[p.tipo] || TIPOS_PUB.nota;
   let media = "";
   if (yt) media = `<button class="pub-media video" data-acc="ver-video" data-yt="${esc(yt)}" style="background-image:url('https://i.ytimg.com/vi/${esc(yt)}/hqdefault.jpg')" aria-label="Ver video"><span class="play"></span></button>`;
+  else if (img && url) media = `<a class="pub-media foto-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${img}" alt="" loading="lazy">${p.tipo === "video" ? `<span class="play"></span>` : ""}<span class="ir-a">${esc(fuente(url))} ↗</span></a>`;
   else if (img) media = `<div class="pub-media"><img src="${img}" alt="" loading="lazy"></div>`;
   else if (p.tipo === "lectura" && url) media = `<a class="pub-media portada-lect" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="ic">📄</span><b>${esc(fuente(url))}</b></a>`;
   const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "▶ Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<i>↗</i></a>` : "";

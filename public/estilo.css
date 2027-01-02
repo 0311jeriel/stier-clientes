@@ -549,7 +549,7 @@ select { appearance: none; -webkit-appearance: none; background: var(--card2) ur
 .pub-menu { background: none; border: 0; color: var(--suave); font-size: 20px; line-height: 1; padding: 0 0 0 6px; margin-right: -4px; }
 .pub h3 { margin: 0 0 5px; font-size: 17.5px; font-weight: 800; line-height: 1.25; letter-spacing: -.1px; }
 .pub-txt { margin: 0; font-size: 14.5px; line-height: 1.5; color: #c9c9d3; white-space: pre-line; overflow-wrap: anywhere; }
-.pub-txt.corto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pub-txt.corto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pub.abierta .pub-txt.corto { display: block; -webkit-line-clamp: unset; }
 .pub-mas { background: none; border: 0; padding: 3px 0 0; color: var(--txt); font: 700 13.5px Barlow, system-ui, sans-serif; }
 .pub-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 600; color: #d6d6de; }
@@ -564,3 +564,5 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .pub-foto-prev { position: relative; margin-bottom: 8px; }
 .pub-foto-prev img { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; }
 .pub-foto-prev button { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; }
+.pub-media.foto-enlace { position: relative; }
+.pub-media .ir-a { position: absolute; right: 10px; bottom: 10px; padding: 6px 11px; border-radius: 999px; background: rgba(0,0,0,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: 12.5px; font-weight: 700; }
