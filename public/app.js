@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 40;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 41;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -437,7 +437,8 @@ function alEntrar(u) {
   unsubBase.push(api.onPublicaciones(l => { st.pubs = l; cambio("pubs"); }));
   if (st.coach) {
     st.tab = "clientes";
-    unsubBase.push(api.onClientes(l => { st.miPerfil = l.find(c => c.id === u.uid) || null; st.clientes = l.map(c => c.id === u.uid ? { ...c, soyYo: true } : c); cambio("clientes"); }));
+    unsubBase.push(api.onClientes(l => { st.miPerfil = l.find(c => c.id === u.uid) || null; st.clientes = l.map(c => c.id === u.uid ? { ...c, soyYo: true } : c); cambio("clientes");
+      for (const c of l) if (c.premium == null && c.estado !== "rechazado") api.guardarCliente(c.id, { premium: conChat(c) || conCk(c) }).catch(() => {}); }));
     unsubBase.push(api.onChats(l => { st.chats = l; cambio("chats"); }));
     unsubBase.push(api.onInvitaciones(l => { st.invit = l; cambio("invit"); }));
     mostrar("app");
@@ -834,11 +835,15 @@ function vClientes() {
   $("buscar").oninput = ev => { st.filtro = ev.target.value; pintarListaClientes(); };
 }
 const conChat = c => c?.conChat === true, conCk = c => c?.conCheckins === true;
+// Premium = coaching 1:1 (el coach le hace la rutina, chat y check-ins). Normal = gratis: el cliente arma su propia rutina.
+// Los clientes de antes sin "premium" cuentan como premium si ya tenían chat o check-ins.
+const esPremium = c => c?.premium === true || (c?.premium == null && (conChat(c) || conCk(c)));
+const armaSuRutina = () => !st.coach && st.yo?.estado === "activo" && !esPremium(st.yo);
 function filaCliente(c) {
   const ch = st.chats.find(x => x.id === c.id), sinLeer = ch?.sinLeerCoach || 0;
   const act = c.ultimaActividad ? "Entrenó " + haceCuanto(c.ultimaActividad) : "Aún no registra entrenos";
   return `<button class="item" data-acc="abrir-cliente" data-id="${esc(c.id)}">${avatar(c)}
-    <div class="txt"><b>${esc(c.nombre)}${c.soyYo ? ' <span class="etq">Tú · prueba</span>' : ""}</b><small>${esc([c.objetivo, c.plan ? c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
+    <div class="txt"><b>${esc(c.nombre)}${c.soyYo ? ' <span class="etq">Tú · prueba</span>' : ""}${esPremium(c) && c.estado === "activo" ? ' <span class="etq prem">Premium</span>' : ""}</b><small>${esc([c.objetivo, c.plan ? c.plan : "Sin plan"].filter(Boolean).join(" · "))}</small><small>${esc(act)}</small></div>
     <div class="meta">${sinLeer ? `<span class="badge">${sinLeer}</span>` : ""}${!c.plan ? `<span class="etq aviso">Sin plan</span>` : !conCk(c) ? "" : !tocaCheckin(c.ultimoCheckin) ? `<span class="etq ok">✓ Check-in</span>` : c.ultimoCheckin && c.estado === "activo" ? `<span class="etq aviso">Check-in</span>` : ""}</div></button>`;
 }
 function pintarListaClientes() {
@@ -871,9 +876,13 @@ function vClienteDet(v) {
   const plan = st.ver.plan, ses = st.ver.sesiones;
   const sinLeer = st.chats.find(x => x.id === c.id)?.sinLeerCoach || 0;
   $("vista").innerHTML = `${tarjetaPerfil(c, ses)}
-    <div class="card serv"><h3>Servicios<span class="der suave" style="font-weight:500;font-size:12.5px">Para clientes que pagan</span></h3>
-      <button class="interr ${conChat(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conChat"><span><b>Chat con el coach</b><small>${conChat(c) ? "Puede escribirte" : "No ve la pestaña de Chat"}</small></span><i></i></button>
-      <button class="interr ${conCk(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conCheckins"><span><b>Check-ins</b><small>${conCk(c) ? "Cada 6 días, con recordatorio" : "No ve el check-in"}</small></span><i></i></button>
+    <div class="card serv"><h3>Tipo de cliente</h3>
+      <div class="tipo-cli">
+        <button class="${esPremium(c) ? "" : "on"}" data-acc="tipo-cliente" data-id="${esc(c.id)}" data-p="0"><b>Normal</b><small>Arma y edita su propia rutina</small></button>
+        <button class="${esPremium(c) ? "on" : ""}" data-acc="tipo-cliente" data-id="${esc(c.id)}" data-p="1"><b>Premium</b><small>Tú le haces la rutina · chat y check-ins</small></button>
+      </div>
+      ${esPremium(c) ? `<button class="interr ${conChat(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conChat"><span><b>Chat con el coach</b><small>${conChat(c) ? "Puede escribirte" : "No ve la pestaña de Chat"}</small></span><i></i></button>
+      <button class="interr ${conCk(c) ? "on" : ""}" data-acc="servicio" data-id="${esc(c.id)}" data-campo="conCheckins"><span><b>Check-ins</b><small>${conCk(c) ? "Cada 6 días, con recordatorio" : "No ve el check-in"}</small></span><i></i></button>` : ""}
     </div>
     <div class="fila-btn" style="margin-bottom:12px">
       ${conChat(c) ? `<button class="btn" data-acc="chat-cliente" data-id="${esc(c.id)}">${ico("chat")} Chat${sinLeer ? ` (${sinLeer})` : ""}</button>` : ""}
@@ -894,8 +903,11 @@ function vClienteDet(v) {
 
 /* ---------- COACH: editor del plan ---------- */
 function vPlan(v) {
-  const c = st.clientes.find(x => x.id === v.uid) || (v.uid === st.me.uid ? { ...(st.miPerfil || {}), nombre: "Mi rutina" } : { nombre: "Cliente" });
-  cabecera(v.uid === st.me.uid ? "Mi rutina" : "Rutina de " + (c.nombre || "").split(" ")[0], st.edit?.sucio ? "Cambios sin guardar" : "Toca Guardar al terminar", v.uid === st.me.uid ? avatarCoach(st.perfilCoach, "p") : avatar(c, "p"));
+  const propio = !st.coach;   // cliente normal armando su propia rutina
+  if (propio && !armaSuRutina()) { st.pila = []; st.tab = "entreno"; return render(true); }
+  const c = propio ? st.yo : st.clientes.find(x => x.id === v.uid) || (v.uid === st.me.uid ? { ...(st.miPerfil || {}), nombre: "Mi rutina" } : { nombre: "Cliente" });
+  cabecera(v.uid === st.me.uid ? "Mi rutina" : "Rutina de " + (c.nombre || "").split(" ")[0], st.edit?.sucio ? "Cambios sin guardar" : "Toca Guardar al terminar", propio ? avatar(c, "p") : v.uid === st.me.uid ? avatarCoach(st.perfilCoach, "p") : avatar(c, "p"));
+  if (!st.edit && propio) { st.edit = { uid: st.me.uid, sucio: false, plan: structuredClone(st.plan || { nombre: "", dias: [] }), diasSemana: +c.diasSemana || 3 }; delete st.edit.plan.actualizado; }
   if (!st.edit) {
     if (!st.ver.cargado) { $("vista").innerHTML = `<div class="vacio"><div class="spin" style="margin:0 auto 10px"></div>Cargando el plan…</div>`; return; }
     st.edit = { uid: v.uid, sucio: false, plan: structuredClone(st.ver.plan || { nombre: "", dias: [] }), diasSemana: +c.diasSemana || 3 };
@@ -918,7 +930,7 @@ function vPlan(v) {
       <label class="lbl">Nombre de la rutina / split</label><input data-ed="nombre" value="${esc(p.nombre)}" placeholder="Ej: Push / Pull / Legs · Fase 1">
       <span class="lbl" style="margin-top:12px">Días de entreno por semana</span>
       <div class="chips izq">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" class="chip ${st.edit.diasSemana === n ? "on" : ""}" data-acc="ed-dias" data-n="${n}">${n}</button>`).join("")}</div>
-      <div class="fila-btn" style="margin-top:10px"><button class="btn sec chico" data-acc="plantilla">Usar plantilla</button><button class="btn sec chico" data-acc="copiar-plan">Copiar de otro cliente</button></div>
+      <div class="fila-btn" style="margin-top:10px"><button class="btn sec chico" data-acc="plantilla">Usar plantilla</button>${propio ? "" : '<button class="btn sec chico" data-acc="copiar-plan">Copiar de otro cliente</button>'}</div>
     </div>
     ${p.dias.map((d, i) => `<div class="card ed-dia">
       <h3>Día ${i + 1}<span class="der" style="display:flex;gap:4px"><button class="btn-link" data-acc="dia-mover" data-d="${i}" data-m="-1">↑</button><button class="btn-link" data-acc="dia-mover" data-d="${i}" data-m="1">↓</button><button class="btn-link" style="color:var(--mal)" data-acc="dia-borrar" data-d="${i}">Borrar</button></span></h3>
@@ -951,7 +963,7 @@ async function guardarPlan() {
     if (ej.length || (d.titulo || "").trim()) limpio.dias.push({ titulo: (d.titulo || "").trim().slice(0, 40) || `Día ${limpio.dias.length + 1}`, ...(semana.length ? { semana } : {}), ejercicios: ej });
   }
   if (!limpio.dias.length) { toast("Añade al menos un día con ejercicios."); return; }
-  const ok = await intentar(async () => { await api.guardarPlan(uid, limpio); await api.guardarCliente(uid, { plan: limpio.nombre, diasSemana: st.edit.diasSemana }); }, "Rutina guardada ✅ Ya la ve tu cliente");
+  const ok = await intentar(async () => { await api.guardarPlan(uid, limpio); await api.guardarCliente(uid, { plan: limpio.nombre, diasSemana: st.edit.diasSemana }); }, st.coach ? "Rutina guardada. Ya la ve tu cliente" : "Rutina guardada");
   if (ok) { st.edit = null; atras(); }
 }
 
@@ -1074,6 +1086,12 @@ function diaSugerido() {
 function vEntreno() {
   const c = st.yo, nombre = (c.nombre || "").split(" ")[0];
   const dias = st.plan?.dias || [];
+  if (!dias.length && armaSuRutina()) {
+    cabecera("Mi rutina", "Ármala a tu gusto");
+    $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}<div class="card vacio"><b>Arma tu rutina</b>Pon tus días y ejercicios. Después registras cada serie, el peso y las reps, y la app te recuerda lo que levantaste la vez pasada.<br><br>
+      <button class="btn" data-acc="mi-rutina-cliente">${ico("rutina")} Crear mi rutina</button></div>`;
+    return;
+  }
   if (!dias.length) {
     cabecera("Mi rutina", "Tu coach la está preparando");
     $("vista").innerHTML = `${tarjetaSemana(c, st.sesiones)}<div class="card vacio"><b>Tu coach está preparando tu rutina</b>Cuando esté lista, aparece aquí día por día con tus ejercicios.<br><br>
@@ -1110,7 +1128,7 @@ function vEntreno() {
             <button class="ck" data-acc="serie" aria-label="Serie hecha">✓</button></div>`; }).join("")}
       </div>`; }).join("")}
     <div class="card"><label class="lbl">¿Cómo te sentiste? (tu coach lo ve)</label><textarea id="nota-ses" maxlength="500" placeholder="Ej: el jalón se sintió liviano, la rodilla bien…">${esc(b.nota || "")}</textarea></div>
-    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>${btnPapelera(st.me.uid, "display:block;margin:2px auto 0")}`;
+    <button class="btn-link ancho" data-acc="historial" style="margin-top:10px">Ver mis entrenos anteriores</button>${armaSuRutina() ? `<button class="btn-link ancho" data-acc="mi-rutina-cliente" style="margin-top:2px">${ico("editar", 13)} Editar mi rutina</button>` : ""}${btnPapelera(st.me.uid, "display:block;margin:2px auto 0")}`;
   const nota = $("nota-ses"); nota.oninput = () => { const bb = leerBorr(i) || b; bb.nota = nota.value; guardarBorr(i, bb); };
 }
 $("vista").addEventListener("input", ev => {   // pesos y reps mientras entrena
@@ -1630,6 +1648,13 @@ const ACC = {
     };
   },
   "quitar-inv": async b => { if (await confirmar(`¿Quitar la invitación de ${b.dataset.id}?`, "Quitar", true)) intentar(() => api.quitarInvitacion(b.dataset.id)); },
+  "tipo-cliente": b => {
+    const c = st.clientes.find(x => x.id === b.dataset.id); if (!c) return;
+    const p = b.dataset.p === "1"; if (p === esPremium(c)) return;
+    intentar(() => api.guardarCliente(c.id, { premium: p, conChat: p, conCheckins: p }),
+      p ? `${(c.nombre || "").split(" ")[0]} ahora es Premium` : `${(c.nombre || "").split(" ")[0]} ahora es Normal: arma su propia rutina`);
+  },
+  "mi-rutina-cliente": () => { if (!armaSuRutina()) return; st.edit = null; ir({ v: "plan", uid: st.me.uid }); },
   "servicio": b => {
     const c = st.clientes.find(x => x.id === b.dataset.id); if (!c) return;
     const campo = b.dataset.campo, nuevo = c[campo] !== true, nom = campo === "conChat" ? "Chat" : "Check-ins";

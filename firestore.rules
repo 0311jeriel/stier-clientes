@@ -22,6 +22,10 @@ service cloud.firestore {
     function tiene(uid, f) {
       return get(/databases/$(database)/documents/clientes/$(uid)).data.get(f, false) == true;
     }
+    // Normal (gratis): arma y edita su propia rutina. Premium: la rutina se la hace el coach (el coach escoge en cada cliente)
+    function esPremium(uid) {
+      return get(/databases/$(database)/documents/clientes/$(uid)).data.get('premium', false) == true;
+    }
     function camposPerfil() {
       return ['nombre','foto','objetivo','nivel','edad','peso','altura','diasSemana','lesiones','bio','ultimaActividad',
               'sexo','instagram','telefono','pesoMeta','meta','experiencia','tiempoSesion','lugar','horario','salud','comoNosConociste','ultimoCheckin'];
@@ -61,7 +65,8 @@ service cloud.firestore {
                 && exists(/databases/$(database)/documents/invitaciones/$(correo())))));
       // El cliente cambia solo los datos de su perfil (no su estado); el coach cambia todo
       allow update: if esCoach() || (esYo(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPerfil())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPerfil().concat(resource.data.get('premium', false) == true ? [] : ['plan']))
+        && (!('plan' in request.resource.data) || (request.resource.data.plan is string && request.resource.data.plan.size() <= 60))
         && perfilValido(request.resource.data));
       allow delete: if esCoach();
 
@@ -127,7 +132,10 @@ service cloud.firestore {
     // Plan de entreno de cada cliente: solo el coach lo escribe
     match /planes/{uid} {
       allow read: if esYo(uid) || esCoach();
-      allow write: if esCoach();
+      allow write: if esCoach() || (esYo(uid) && activo(uid) && !esPremium(uid)
+        && request.resource.data.keys().hasOnly(['nombre','dias','actualizado'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
+        && request.resource.data.dias is list && request.resource.data.dias.size() <= 7);
     }
 
     // Chat 1 a 1 entre el coach y cada cliente
