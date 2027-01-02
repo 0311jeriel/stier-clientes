@@ -646,3 +646,12 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .papelera-btn { font-size: 13px; color: var(--suave); }
 .pap-item { align-items: center; }
 .pap-item .btn.chico { flex: none; padding: 8px 12px; font-size: 13px; width: auto; }
+/* Foto: tomarla al momento o escoger de la galería */
+.fila-foto { display: flex; gap: 8px; margin-top: 8px; }
+.fila-foto .btn { flex: 1; }
+.res-elegir .fila-foto { margin-top: 14px; width: 100%; }
+.res-elegir .fila-foto { flex-direction: column; gap: 8px; padding: 0 20px; box-sizing: border-box; }
+.res-elegir .fila-foto .btn { width: 100%; white-space: nowrap; border-radius: 999px; padding: 11px 14px; font: 700 14px Barlow, system-ui, sans-serif; border: 1px solid var(--linea); background: var(--card); color: var(--txt); }
+.res-elegir .fila-foto .btn[data-cam="1"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+.res-img .fila-foto { justify-content: center; }
+.res-img .fila-foto .btn { flex: 0 1 auto; white-space: nowrap; }

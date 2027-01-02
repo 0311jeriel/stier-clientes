@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 38;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 39;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1268,19 +1268,18 @@ async function mostrarResumen(x) {
   const h = abrirHoja(`<div class="resumen"><h2>¡Entreno completado! 💪</h2>
     <div class="res-tipo"><button data-t="normal" class="on">Normal</button><button data-t="foto">📷 Con foto</button></div>
     <div class="res-img"><div class="spin"></div></div>
-    <input type="file" accept="image/*" id="res-archivo" hidden>
     <p class="suave" id="res-txt">Súbelo a tu historia y etiqueta a <b>@stier_fitness</b>.</p>
     <div class="fila-btn"><button class="btn" data-r="compartir" disabled>Compartir</button><button class="btn sec" data-r="guardar" disabled>Guardar imagen</button></div>
     <button class="btn-link ancho" data-cerrar>Listo</button></div>`);
   h.classList.add("hoja-resumen");
-  const img = h.querySelector(".res-img"), arch = h.querySelector("#res-archivo"), txt = h.querySelector("#res-txt");
+  const img = h.querySelector(".res-img"), txt = h.querySelector("#res-txt");
   const blobs = { normal: null, foto: null }; let tipo = "normal";
   const botones = on => h.querySelectorAll("[data-r]").forEach(b => b.disabled = !on);
   const ponerTipo = t => { tipo = t; h.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t)); };
   const mostrar = t => {
     ponerTipo(t); const b = blobs[t];
-    img.innerHTML = b ? `<img src="${URL.createObjectURL(b)}" alt="Resumen del entreno">${t === "foto" ? `<button class="btn-link" data-cambiar>Cambiar foto</button>` : ""}`
-      : `<button class="res-elegir" data-cambiar><b>📷</b>Tírate una foto del pump<small>o escoge una de tu galería</small></button>`;
+    img.innerHTML = b ? `<img src="${URL.createObjectURL(b)}" alt="Resumen del entreno">${t === "foto" ? botonesFoto("📷 Tirar otra", "🖼 Galería") : ""}`
+      : `<div class="res-elegir"><b>📷</b>Tírate una foto del pump<small>ahora mismo o escoge una de tu galería</small>${botonesFoto()}</div>`;
     txt.hidden = !b; botones(!!b);
   };
   const crear = async (t, foto) => {
@@ -1289,15 +1288,15 @@ async function mostrarResumen(x) {
     catch (e) { console.error(e); img.innerHTML = `<div class="suave">No se pudo crear la imagen.</div>`; return; }
     if (h.querySelector(".res-img")) mostrar(t);
   };
-  arch.onchange = async () => {
-    const f = arch.files[0]; arch.value = ""; if (!f) return;
+  const usarFoto = async camara => {
+    const [f] = await pedirFotos(camara); if (!f) return;
     let foto; try { foto = await cargarImg(URL.createObjectURL(f)); } catch { toast("No se pudo abrir esa foto."); return; }
     await crear("foto", foto);
   };
   h.onclick = async ev => {
     const t = ev.target.closest("[data-t]");
-    if (t) { if (t.dataset.t === "foto" && !blobs.foto) { ponerTipo("foto"); mostrar("foto"); arch.click(); } else mostrar(t.dataset.t); return; }
-    if (ev.target.closest("[data-cambiar]")) { arch.click(); return; }
+    if (t) { mostrar(t.dataset.t); return; }
+    const cam = ev.target.closest("[data-cam]"); if (cam) { usarFoto(cam.dataset.cam === "1"); return; }
     const b = ev.target.closest("[data-r]"), blob = blobs[tipo]; if (!b || !blob) return;
     const nombre = `stier-${x.fecha}${tipo === "foto" ? "-foto" : ""}.jpg`, file = new File([blob], nombre, { type: "image/jpeg" });
     if (b.dataset.r === "compartir" && navigator.canShare?.({ files: [file] })) {
@@ -1392,17 +1391,17 @@ function abrirCheckin() {
       <div class="campo"><span class="lbl">¿Cómo te sentiste esta semana?</span><div class="animos">${ANIMOS.map(([n, e, t]) => `<button type="button" data-animo="${n}" class="${n === 4 ? "on" : ""}"><i>${e}</i><small>${t}</small></button>`).join("")}</div></div>
       <label>¿Cómo te fue? (opcional)<textarea name="nota" maxlength="500" placeholder="Entrenos, comida, sueño, algo que quieras contarle…"></textarea></label>
       <div class="campo"><span class="lbl">Fotos de progreso (opcional, hasta 3)</span><div class="ck-fotos" id="ck-fotos"></div>
-        <button type="button" class="btn sec chico" id="ck-addfoto">📷 Añadir fotos</button></div>
+        <div id="ck-addfoto">${botonesFoto()}</div></div>
       <p class="err" id="ck-err"></p>
       <div class="fila-btn"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">Enviar</button></div>
     </form>`);
   const pintarFotos = () => { h.querySelector("#ck-fotos").innerHTML = fotos.map((f, i) => `<button type="button" data-quitar="${i}" style="background-image:url('${f}')"><span>✕</span></button>`).join(""); h.querySelector("#ck-addfoto").hidden = fotos.length >= 3; };
   h.querySelector(".animos").onclick = ev => { const b = ev.target.closest("[data-animo]"); if (!b) return; h.querySelectorAll("[data-animo]").forEach(x => x.classList.toggle("on", x === b)); };
   h.querySelector("#ck-fotos").onclick = ev => { const b = ev.target.closest("[data-quitar]"); if (b) { fotos.splice(+b.dataset.quitar, 1); pintarFotos(); } };
-  h.querySelector("#ck-addfoto").onclick = () => {
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true;
-    inp.onchange = async () => { for (const f of [...inp.files].slice(0, 3 - fotos.length)) { try { fotos.push(await achicar(f, 900, .62)); } catch {} } pintarFotos(); };
-    inp.click();
+  h.querySelector("#ck-addfoto").onclick = async ev => {
+    const b = ev.target.closest("[data-cam]"); if (!b) return;
+    const l = await pedirFotos(b.dataset.cam === "1", true);
+    for (const f of l.slice(0, 3 - fotos.length)) { try { fotos.push(await achicar(f, 900, .62)); } catch {} } pintarFotos();
   };
   h.querySelector("#ck-frm").onsubmit = async ev => {
     ev.preventDefault();
@@ -1512,7 +1511,7 @@ function editarPub(p) {
       <label>Título<input name="titulo" maxlength="120" value="${esc(x.titulo || "")}" placeholder="Ej: Cómo hacer el jalón al pecho bien"></label>
       <label>Texto<textarea name="texto" maxlength="3000" rows="5" placeholder="Explica de qué trata, un resumen del artículo, o tu tip…">${esc(x.texto || "")}</textarea></label>
       <label><span id="pub-url-lbl"></span><input name="url" type="url" inputmode="url" value="${esc(x.url || "")}" placeholder="https://…"></label>
-      <div class="campo" id="pub-foto-campo"><span class="lbl">Foto (opcional)</span><div id="pub-foto"></div><button type="button" class="btn sec chico" id="pub-addfoto"></button></div>
+      <div class="campo" id="pub-foto-campo"><span class="lbl">Foto (opcional)</span><div id="pub-foto"></div><div id="pub-addfoto">${botonesFoto()}</div></div>
       <label class="check"><input type="checkbox" name="fijada" ${x.fijada ? "checked" : ""}> Fijar arriba de todo</label>
       <p class="err" id="pub-err"></p>
       <div class="fila-btn"><button type="button" class="btn sec" data-cerrar>Cancelar</button><button class="btn">${p ? "Guardar" : "Publicar"}</button></div>
@@ -1521,14 +1520,13 @@ function editarPub(p) {
     h.querySelectorAll("#pub-tipo [data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tipo));
     h.querySelector("#pub-url-lbl").textContent = tipo === "video" ? "Enlace del video (YouTube, Instagram o TikTok)" : tipo === "lectura" ? "Enlace del artículo o estudio" : "Enlace (opcional)";
     h.querySelector("#pub-foto").innerHTML = imagen ? `<div class="pub-foto-prev"><img src="${imagen}" alt=""><button type="button" id="pub-quitar">✕</button></div>` : "";
-    h.querySelector("#pub-addfoto").textContent = imagen ? "Cambiar foto" : "📷 Añadir foto";
     const q = h.querySelector("#pub-quitar"); if (q) q.onclick = () => { imagen = null; pintar(); };
   };
   h.querySelector("#pub-tipo").onclick = ev => { const b = ev.target.closest("[data-t]"); if (b) { tipo = b.dataset.t; pintar(); } };
-  h.querySelector("#pub-addfoto").onclick = () => {
-    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
-    inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { let d = await achicar(f, 1280, .75); if (d.length > 700000) d = await achicar(f, 900, .6); imagen = d; pintar(); } catch { toast("No se pudo abrir esa foto."); } };
-    inp.click();
+  h.querySelector("#pub-addfoto").onclick = async ev => {
+    const b = ev.target.closest("[data-cam]"); if (!b) return;
+    const [f] = await pedirFotos(b.dataset.cam === "1"); if (!f) return;
+    try { let d = await achicar(f, 1280, .75); if (d.length > 700000) d = await achicar(f, 900, .6); imagen = d; pintar(); } catch { toast("No se pudo abrir esa foto."); }
   };
   h.querySelector("#pub-frm").onsubmit = async ev => {
     ev.preventDefault();
@@ -1545,6 +1543,15 @@ function editarPub(p) {
 }
 
 /* ---------- Fotos (se achican antes de guardarse) ---------- */
+// camara = true abre la cámara directo para tirarla al momento; si no, la galería
+function pedirFotos(camara, multiple = false) {
+  return new Promise(res => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    if (camara) inp.setAttribute("capture", "environment"); else inp.multiple = multiple;
+    inp.onchange = () => res([...inp.files]); inp.click();
+  });
+}
+const botonesFoto = (txtCam = "📷 Tomar foto", txtGal = "🖼 Galería") => `<div class="fila-foto"><button type="button" class="btn sec chico" data-cam="1">${txtCam}</button><button type="button" class="btn sec chico" data-cam="0">${txtGal}</button></div>`;
 function achicar(file, max, calidad) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
