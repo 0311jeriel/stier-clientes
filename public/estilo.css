@@ -566,3 +566,8 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .pub-foto-prev button { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; }
 .pub-media.foto-enlace { position: relative; }
 .pub-media .ir-a { position: absolute; right: 10px; bottom: 10px; padding: 6px 11px; border-radius: 999px; background: rgba(0,0,0,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: 12.5px; font-weight: 700; }
+/* Explorar: la foto/video enmarcada dentro de la tarjeta */
+.pub-media { width: calc(100% - 20px); margin: 10px 10px 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.08); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.pub-media.video, .pub-media.foto-enlace { position: relative; }
+.pub-media.foto-enlace img, .pub-media img { border-radius: 14px; }
+.pub-cuerpo { padding-top: 12px; }
