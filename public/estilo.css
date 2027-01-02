@@ -609,3 +609,9 @@ label.check input { width: 20px; height: 20px; accent-color: var(--acento); }
 .portada-lect b { font-family: Barlow, system-ui, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .4px; color: var(--suave); }
 .pub-media.portada-lect { border-color: var(--linea); background: linear-gradient(135deg, #15162a, #0b0b12); }
 .pub.sin-media .pub-cuerpo { border-left: 0; }
+/* Explorar: título arriba, luego la foto/video, luego el texto */
+.pub-cabeza { padding: 13px 15px 0; }
+.pub-cabeza h3 { margin-bottom: 0; }
+.pub-media { margin-top: 11px; }
+.pub-cuerpo { padding-top: 11px; }
+.pub.sin-media .pub-cuerpo { padding-top: 6px; }

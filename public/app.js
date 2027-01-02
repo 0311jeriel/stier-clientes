@@ -3,7 +3,7 @@
 // Vista de prueba sin Firebase: index.html?demo (como coach) o index.html?demo=cliente
 import { firebaseConfig, COACH, VAPID } from "./config.js";
 
-const VERSION = 33;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
+const VERSION = 34;                       // súbela junto con CACHE en sw.js y version.json en cada cambio
 const QS = new URLSearchParams(location.search);
 const DEMO = QS.has("demo");
 const SIN_CONFIG = !firebaseConfig.apiKey || firebaseConfig.apiKey === "PENDIENTE";
@@ -1400,11 +1400,13 @@ function tarjetaPub(p) {
   if (media && !media.includes("portada-lect")) media = media.replace(/<\/(button|a|div)>$/, '<span class="sello"></span><i class="rayas"></i></$1>');   // toque de marca
   const enlace = url && !yt ? `<a class="pub-enlace" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${p.tipo === "video" ? "▶ Ver en " + esc(fuente(url)) : p.tipo === "lectura" ? "Leer completo" : "Abrir enlace"}<i>↗</i></a>` : "";
   return `<article class="pub t-${esc(p.tipo || "nota")}${p.fijada ? " fijada" : ""}${media ? "" : " sin-media"}">
-    ${media}
-    <div class="pub-cuerpo">
+    <div class="pub-cabeza">
       <div class="pub-meta"><span class="tag">${ic} ${nom}</span>${p.fijada ? `<span class="pin">📌 Fijada</span>` : ""}<span class="fecha">${fechaPub(p.creado)}</span>
         ${st.coach ? `<button class="pub-menu" data-acc="menu-pub" data-id="${esc(p.id)}" aria-label="Opciones">⋯</button>` : ""}</div>
       ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ""}
+    </div>
+    ${media}
+    <div class="pub-cuerpo">
       ${p.texto ? `<p class="pub-txt corto">${conEnlaces(p.texto)}</p><button class="pub-mas" data-acc="mas-pub" hidden>Ver más</button>` : ""}
       <div class="pub-pie">${avatarCoach(co, "p")}<span>${esc(co.nombre || "Coach")}</span>${enlace}</div>
     </div>
